@@ -66,12 +66,19 @@ export function LinkReviewView() {
   const [busy, setBusy] = useState<string | undefined>();
   const [tab, setTab] = useState<TabId>('suggestion');
   const [search, setSearch] = useState('');
+  const [canManage, setCanManage] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(undefined);
     try {
-      setReview(await api.listLinkReview());
+      const [next, connection] = await Promise.all([
+        api.listLinkReview(),
+        api.getConnection(),
+      ]);
+      setReview(next);
+      // Writes need manage rights; a read-only connection hides them.
+      setCanManage(connection.canManage === true);
     } catch (caught) {
       setError(
         caught instanceof Error ? caught.message : 'Checkstack is unreachable.',
@@ -257,7 +264,7 @@ export function LinkReviewView() {
                     </span>
                   </td>
                   <td className={styles.linksActions}>
-                    {row.provenance === 'suggestion' ? (
+                    {canManage && row.provenance === 'suggestion' ? (
                       <button
                         type="button"
                         disabled={busy === row.key}
@@ -277,7 +284,7 @@ export function LinkReviewView() {
                         Link
                       </button>
                     ) : null}
-                    {row.ignored ? (
+                    {canManage && row.ignored ? (
                       <button
                         type="button"
                         disabled={busy === row.key}
@@ -295,7 +302,8 @@ export function LinkReviewView() {
                       >
                         Restore
                       </button>
-                    ) : (
+                    ) : null}
+                    {canManage && !row.ignored && row.provenance !== 'suggestion' ? (
                       <button
                         type="button"
                         disabled={busy === row.key}
@@ -313,7 +321,7 @@ export function LinkReviewView() {
                       >
                         Reject
                       </button>
-                    )}
+                    ) : null}
                   </td>
                 </tr>
               ))}

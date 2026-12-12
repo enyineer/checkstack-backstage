@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { checkstackApiRef } from '../api/client';
 import { formatAbsoluteTime } from '../renderer/resolve';
 import { ConnectCheckstack } from './ConnectCheckstack';
+import { openConnectPopup } from './connectPopup';
 import styles from './surfaces.module.css';
 
 const methodLabel = ({ method }: { method: ConnectionState['method'] }): string => {
@@ -79,7 +80,11 @@ export function PersonalConnection() {
       <ConnectCheckstack
         onConnect={() => {
           void api.startConnect().then(({ authorizationUrl }) => {
-            window.open(authorizationUrl, 'checkstack-connect', 'popup,width=520,height=640');
+            openConnectPopup({
+              authorizationUrl,
+              onConnected: () => void load(),
+              checkConnected: async () => (await api.getConnection()).connected,
+            });
           });
         }}
         connecting={busy}

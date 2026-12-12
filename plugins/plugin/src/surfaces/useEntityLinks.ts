@@ -62,7 +62,15 @@ export function useEntityLinks({
   return { links, loading, error };
 }
 
-/** Build a Backstage entity ref from an entity's kind, namespace and name. */
+/**
+ * Build a CANONICAL Backstage entity ref from an entity's kind, namespace and
+ * name.
+ *
+ * Backstage stores the kind capitalized (`Component`), but its own
+ * `stringifyEntityRef` lowercases the kind and namespace, and Checkstack's
+ * entity refs (and its widget `appliesTo.entityKinds`) are lowercase. Sending
+ * the capitalized kind silently matches no widget, so normalize here.
+ */
 export function entityRefFrom({
   kind,
   namespace,
@@ -72,5 +80,5 @@ export function entityRefFrom({
   namespace?: string;
   name: string;
 }): string {
-  return `${kind}:${namespace ?? 'default'}/${name}`;
+  return `${kind.toLowerCase()}:${(namespace ?? 'default').toLowerCase()}/${name}`;
 }

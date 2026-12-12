@@ -14,6 +14,7 @@ import {
 } from '../api/client';
 import { isWidgetDataEmpty } from '../renderer/resolve';
 import { deriveWidgetViewState, type WidgetViewState } from '../renderer/state';
+import { openConnectPopup } from './connectPopup';
 
 /**
  * The data layer every widget surface shares.
@@ -127,12 +128,11 @@ export function useWidgetSurface({
     setConnecting(true);
     try {
       const { authorizationUrl } = await api.startConnect();
-      window.open(
+      openConnectPopup({
         authorizationUrl,
-        'checkstack-connect',
-        'popup,width=520,height=640',
-      );
-      reload();
+        onConnected: reload,
+        checkConnected: async () => (await api.getConnection()).connected,
+      });
     } finally {
       setConnecting(false);
     }
