@@ -22,17 +22,25 @@ async function workspacePackages(): Promise<Set<string>> {
   return names;
 }
 
-const packages = await workspacePackages();
-const dir = path.join(ROOT, '.changeset');
-const files = (await readdir(dir)).filter(file => file.endsWith('.md') && file !== 'README.md');
-const issues = [];
-for (const file of files) {
-  const content = await readFile(path.join(dir, file), 'utf8');
-  issues.push(...findChangesetIssues({ file, content, workspacePackages: packages }));
+// The repo tsconfig targets CommonJS, so no top-level await.
+async function main(): Promise<void> {
+  const packages = await workspacePackages();
+  const dir = path.join(ROOT, '.changeset');
+  const files = (await readdir(dir)).filter(file => file.endsWith('.md') && file !== 'README.md');
+  const issues = [];
+  for (const file of files) {
+    const content = await readFile(path.join(dir, file), 'utf8');
+    issues.push(...findChangesetIssues({ file, content, workspacePackages: packages }));
+  }
+  if (issues.length > 0) {
+    for (const issue of issues) console.error(`✗ .changeset/${issue.file}: ${issue.message}`);
+    console.error(`${issues.length} malformed changeset entr${issues.length === 1 ? 'y' : 'ies'}`);
+    process.exit(1);
+  }
+  console.log(`✓ ${files.length} changesets are valid.`);
 }
-if (issues.length > 0) {
-  for (const issue of issues) console.error(`✗ .changeset/${issue.file}: ${issue.message}`);
-  console.error(`${issues.length} malformed changeset entr${issues.length === 1 ? 'y' : 'ies'}`);
+
+main().catch(error => {
+  console.error(error);
   process.exit(1);
-}
-console.log(`✓ ${files.length} changesets are valid.`);
+});
