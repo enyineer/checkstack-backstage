@@ -16,7 +16,11 @@
     "test": "backstage-cli repo test",
     "build": "backstage-cli repo build",
     "visual:build": "node scripts/visual/build.mjs",
-    "visual:shots": "playwright test --config visual/playwright.config.ts"
+    "visual:shots": "playwright test --config visual/playwright.config.ts",
+    "check:packs": "node scripts/check-packs.mjs",
+    "changeset": "changeset",
+    "version-packages": "changeset version && yarn install --mode=update-lockfile",
+    "release": "changeset publish"
   },
   "workspaces": [
     "plugins/*"
@@ -27,6 +31,7 @@
     "@backstage/cli-defaults": "^0.1.8",
     "@backstage/core-app-api": "^1.20.8",
     "@backstage/frontend-plugin-api": "^1.0.0",
+    "@changesets/cli": "^3.1.0",
     "@jest/environment-jsdom-abstract": "^30.5.0",
     "@playwright/test": "^1.32.3",
     "@types/jest": "^30.0.0",

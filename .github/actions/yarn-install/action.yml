@@ -1,0 +1,23 @@
+name: Setup Node and install dependencies
+description: >-
+  Node from `engines`, the repository's pinned Yarn release (`yarnPath`) and an
+  immutable install. Publishing jobs pass `cache: "false"` so a cache entry a
+  pull request wrote is never restored where the npm token lives.
+
+inputs:
+  cache:
+    description: Restore and save the Yarn cache.
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Node
+      uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      with:
+        node-version: "24"
+        cache: ${{ inputs.cache == 'true' && 'yarn' || '' }}
+
+    - name: Install dependencies
+      shell: bash
+      run: yarn install --immutable

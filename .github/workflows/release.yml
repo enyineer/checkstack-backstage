@@ -1,0 +1,89 @@
+name: Release
+
+# Releases happen only here, never from a local machine. On every push to
+# main, changesets either opens/updates the "Version Packages" pull request or,
+# once that pull request is merged, publishes the new versions to npm with
+# provenance and tags them.
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  security_deps:
+    name: Security (dependency graph)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Scan dependency graph
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_INCLUDE_DEV_DEPS: "true"
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+  release:
+    name: Version or publish
+    needs: security_deps
+    runs-on: ubuntu-latest
+    # NPM_TOKEN is an environment secret of `npm-publish`, which only `main`
+    # may use, so a workflow on any other branch cannot read it.
+    environment: npm-publish
+    permissions:
+      # Push the Version Packages branch and release tags, open its PR.
+      contents: write
+      pull-requests: write
+      # npm provenance.
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 # zizmor: ignore[artipacked] changesets/action pushes the Version Packages branch and tags
+        with:
+          fetch-depth: 0
+
+      # No dependency cache in a publishing job: a cache entry written by a
+      # pull request run must never be restored where the npm token lives.
+      - name: Setup Node and install dependencies
+        uses: ./.github/actions/yarn-install
+        with:
+          cache: "false"
+
+      - name: Typecheck and build
+        run: |
+          yarn tsc
+          yarn build
+
+      - name: Published packages ship their build output
+        run: yarn check:packs
+
+      - name: Create Version Packages pull request or publish to npm
+        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
+        with:
+          version: yarn version-packages
+          publish: yarn release
+          createGithubReleases: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          YARN_NPM_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          YARN_NPM_PUBLISH_PROVENANCE: "true"
