@@ -127,6 +127,30 @@ describe('WidgetRenderer', () => {
     expect(screen.getByTestId('cs-section')).toHaveTextContent('Health checks');
   });
 
+  it('formats a table column through the vocabulary, never a raw ISO', () => {
+    render(
+      <WidgetRenderer
+        now={Date.parse('2026-12-11T22:00:00.000Z')}
+        layout={{
+          version: 1,
+          root: {
+            type: 'table',
+            columns: [
+              { key: 'title', label: 'Incident' },
+              { key: 'at', label: 'Opened', format: 'relative-time' },
+            ],
+            rows: { path: 'rows' },
+          },
+        }}
+        data={{ rows: [{ title: 'Checkout 5xx', at: '2026-12-11T21:30:00.000Z' }] }}
+      />,
+    );
+    const table = screen.getByTestId('cs-table');
+    // 30 minutes before the reference instant, host-formatted: never the ISO.
+    expect(table).toHaveTextContent('30 m ago');
+    expect(table).not.toHaveTextContent('2026-12-11T21:30:00.000Z');
+  });
+
   it('maps a threshold tone to a data-tone attribute, never a colour', () => {
     const { container } = renderLayout();
     const stat = screen.getByTestId('cs-stat-value').closest('[data-tone]');

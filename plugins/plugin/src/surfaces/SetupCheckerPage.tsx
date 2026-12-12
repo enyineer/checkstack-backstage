@@ -118,14 +118,18 @@ export function SetupCheckerPage() {
 
 /**
  * The identity matching panel (v6). The connect button is always on; same-SSO
- * and the directory key are admin opt-ins. The dry run is shown here as the
- * three counts and the ambiguous example, never auto-linking an ambiguous match.
+ * and the directory key are admin opt-ins. The dry run itself lives in
+ * Checkstack (Settings > Organization > Backstage setup), which knows the real
+ * directory; this page never shows invented counts, only the explanation and a
+ * link to where an admin runs the mapping.
  */
 export function IdentityMatchingPanel({
   connection,
 }: {
   connection?: ConnectionState;
 }) {
+  const api = useApi(checkstackApiRef);
+  const setupUrl = `${api.baseUrl.replace(/\/$/, '')}/settings/backstage-setup`;
   return (
     <div className={styles.setupPanel}>
       <div className={styles.matchCards}>
@@ -148,29 +152,21 @@ export function IdentityMatchingPanel({
           </span>
         </div>
       </div>
-      <Text className={styles.setupRowDetail}>Dry run</Text>
-      <div className={styles.dryRun} data-testid="cs-dry-run">
-        <span className={styles.chip} data-tone="success">
-          412 match
-        </span>
-        <span className={styles.chip} data-tone="neutral">
-          37 no account yet
-        </span>
-        <span className={styles.chip} data-tone="warning">
-          2 ambiguous
-        </span>
-      </div>
-      <div className={styles.setupRow} data-tone="warning">
-        <span className={styles.chip} data-tone="warning">
-          Ambiguous
-        </span>
-        <div className={styles.setupRowBody}>
-          <span className={styles.setupRowDetail}>
-            uid=bob,ou=people,dc=acme: 2 Checkstack accounts share this DN, never
-            linked automatically.
-          </span>
-        </div>
-      </div>
+      <Text className={styles.setupRowDetail}>
+        Same SSO and the directory key are admin opt-ins, and the dry run that
+        matches Backstage users to Checkstack accounts runs in Checkstack. Open{' '}
+        <a
+          className={styles.footerLink}
+          href={setupUrl}
+          target="_blank"
+          rel="noreferrer"
+          data-testid="cs-identity-setup-link"
+        >
+          Checkstack setup
+        </a>{' '}
+        to choose the keys, see the matched, unmatched and ambiguous users, and
+        turn matching on.
+      </Text>
       <Text className={styles.connectionNote}>
         Email is never used unless you mark it verified by the directory on both
         sides. Admin accounts still confirm once.

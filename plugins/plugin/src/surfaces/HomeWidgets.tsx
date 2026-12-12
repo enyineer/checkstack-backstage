@@ -18,20 +18,23 @@ export interface HomeWidgetContentProps {
   widgetId: string;
 }
 
-const pickWidget = ({
+export const pickWidget = ({
   widgets,
   widgetId,
 }: {
   widgets: ResolvedWidget[];
   widgetId: string;
 }): ResolvedWidget | undefined => {
+  const needle = widgetId.toLowerCase();
   const exact = widgets.find(widget => widget.descriptor.id === widgetId);
   if (exact) return exact;
   const suffix = widgets.find(widget =>
-    widget.descriptor.id.endsWith(`.${widgetId}`),
+    widget.descriptor.id.toLowerCase().endsWith(`.${needle}`),
   );
   if (suffix) return suffix;
-  return widgets.find(widget => widget.descriptor.id.includes(widgetId));
+  return widgets.find(widget =>
+    widget.descriptor.id.toLowerCase().includes(needle),
+  );
 };
 
 export function HomeWidgetContent({ widgetId }: HomeWidgetContentProps) {

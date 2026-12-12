@@ -56,6 +56,8 @@ export interface UseWidgetSurfaceOptions {
   environment?: WidgetEnvironment;
   /** The noun used by the default empty text ("No <subject> you can see"). */
   emptySubject?: string;
+  /** Called after a successful Connect, in addition to reloading the widgets. */
+  onConnected?: () => void;
 }
 
 const resolveWidget = async ({
@@ -112,6 +114,7 @@ export function useWidgetSurface({
   entityRef,
   environment = 'production',
   emptySubject,
+  onConnected,
 }: UseWidgetSurfaceOptions): WidgetSurfaceResult {
   const api = useApi(checkstackApiRef);
   const [status, setStatus] = useState<WidgetSurfaceStatus>('loading');
@@ -130,13 +133,16 @@ export function useWidgetSurface({
       const { authorizationUrl } = await api.startConnect();
       openConnectPopup({
         authorizationUrl,
-        onConnected: reload,
+        onConnected: () => {
+          reload();
+          onConnected?.();
+        },
         checkConnected: async () => (await api.getConnection()).connected,
       });
     } finally {
       setConnecting(false);
     }
-  }, [api, reload]);
+  }, [api, reload, onConnected]);
 
   useEffect(() => {
     let cancelled = false;

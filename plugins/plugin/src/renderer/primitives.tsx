@@ -1,8 +1,9 @@
-import { isAllowedWidgetLink, type WidgetTone } from '@checkstack/backstage-plugin-common';
+import { isAllowedWidgetLink, type WidgetFormat, type WidgetTone } from '@checkstack/backstage-plugin-common';
 import { Link } from '@backstage/ui';
 import type { ReactNode } from 'react';
 
 import './tokens.css';
+import { formatValue } from './resolve';
 import type {
   ResolvedBar,
   ResolvedCell,
@@ -360,13 +361,22 @@ const renderCell = ({ value }: { value: unknown }): ReactNode => {
 export function WidgetTable({
   columns,
   rows,
+  now,
 }: {
-  columns: Array<{ key: string; label: string; alignment?: 'start' | 'center' | 'end' }>;
+  columns: Array<{
+    key: string;
+    label: string;
+    format?: string;
+    alignment?: 'start' | 'center' | 'end';
+  }>;
   rows: Array<Record<string, unknown>>;
+  /** The reference instant for relative/absolute time columns. */
+  now?: number;
 }) {
   if (rows.length === 0) {
     return <span className={styles.chartEmpty}>No rows you can see</span>;
   }
+  const instant = now ?? Date.now();
   return (
     <div className={styles.tableWrap}>
       <table className={styles.table} data-testid="cs-table">
@@ -384,9 +394,16 @@ export function WidgetTable({
             <tr key={index}>
               {columns.map(column => {
                 const cell = row[column.key];
+                const text = column.format
+                  ? formatValue({
+                      value: cell,
+                      format: column.format as WidgetFormat,
+                      now: instant,
+                    }) ?? renderCell({ value: cell })
+                  : renderCell({ value: cell });
                 return (
                   <td key={column.key} style={{ textAlign: column.alignment ?? 'start' }}>
-                    {renderCell({ value: cell })}
+                    {text}
                   </td>
                 );
               })}

@@ -5,11 +5,12 @@ import {
 
 import { readCheckstackConfig } from './config';
 import { deriveKey } from './crypto';
-import { redirectUriFor, registerClient } from './dcr';
+import { redirectUriFor } from './dcr';
 import { EmbedProxy } from './embed-proxy';
 import { LinkReviewProxy } from './link-review-proxy';
 import { BACKSTAGE_OAUTH_REDIRECT_PATH } from '@checkstack/backstage-plugin-common';
 import { createRouter } from './router';
+import { resolveRegistration } from './registration';
 import { migrate } from './schema';
 import { CheckstackTokenStore } from './token-store';
 
@@ -57,52 +58,15 @@ export const checkstackPlugin = createBackendPlugin({
           redirectPath: BACKSTAGE_OAUTH_REDIRECT_PATH,
         });
 
-        // Register the client ONCE: reuse a stored client, otherwise save the
-        // static fallback, otherwise try Dynamic Client Registration. A DCR
-        // failure at boot is logged, not fatal; the setup checker reports it and
-        // the connect flow retries.
-        let registration:
-          | { method: 'dynamic_client_registration' | 'static'; clientId: string }
-          | undefined;
-        const existing = await tokenStore.getClient({
-          baseUrl: checkstackConfig.baseUrl,
+        // Register the client ONCE and reuse it across restarts (see
+        // resolveRegistration); a DCR failure at boot is logged, not fatal.
+        const registration = await resolveRegistration({
+          config: checkstackConfig,
+          tokenStore,
+          fetchImpl: fetch,
+          redirectUri,
+          logger,
         });
-        if (existing) {
-          registration = { method: existing.method, clientId: existing.clientId };
-        } else if (checkstackConfig.clientId && checkstackConfig.clientSecret) {
-          await tokenStore.saveClient({
-            baseUrl: checkstackConfig.baseUrl,
-            client: {
-              clientId: checkstackConfig.clientId,
-              clientSecret: checkstackConfig.clientSecret,
-              method: 'static',
-            },
-          });
-          registration = {
-            method: 'static',
-            clientId: checkstackConfig.clientId,
-          };
-        } else {
-          try {
-            const result = await registerClient({
-              fetchImpl: fetch,
-              baseUrl: checkstackConfig.baseUrl,
-              redirectUri,
-            });
-            await tokenStore.saveClient({
-              baseUrl: checkstackConfig.baseUrl,
-              client: result.client,
-            });
-            registration = {
-              method: result.client.method,
-              clientId: result.client.clientId,
-            };
-          } catch (error) {
-            logger.warn(
-              `Checkstack Dynamic Client Registration failed at startup: ${String(error)}`,
-            );
-          }
-        }
 
         httpRouter.use(
           createRouter({

@@ -3,6 +3,8 @@ import { useEntity } from '@backstage/plugin-catalog-react';
 import { useApi } from '@backstage/frontend-plugin-api';
 import { useState } from 'react';
 
+import type { EntityLink } from '@checkstack/backstage-plugin-common';
+
 import { checkstackApiRef } from '../api/client';
 import { ConnectCheckstack } from './ConnectCheckstack';
 import { WidgetCard } from './WidgetCard';
@@ -11,6 +13,46 @@ import { entityRefFrom, useEntityLinks } from './useEntityLinks';
 import { useWidgetSurface } from './useWidgetSurface';
 
 const ENVIRONMENTS = ['production', 'staging', 'development'];
+
+/** How a link's provenance reads in the header ("by annotation"). */
+const provenanceWord = ({ provenance }: { provenance: EntityLink['provenance'] }): string => {
+  switch (provenance) {
+    case 'annotation':
+      return 'annotation';
+    case 'imported':
+      return 'a Checkstack import';
+    default:
+      return 'a suggestion';
+  }
+};
+
+/** The link header: the real link, its provenance and its readable source. */
+function LinkHeader({ link }: { link: EntityLink }) {
+  return (
+    <span data-testid="cs-link-bar">
+      Linked to <strong>{link.systemName}</strong> by{' '}
+      {provenanceWord({ provenance: link.provenance })}
+      {link.source ? (
+        <>
+          {' in '}
+          {link.sourceUrl ? (
+            <a
+              className={styles.footerLink}
+              href={link.sourceUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {link.source}
+            </a>
+          ) : (
+            link.source
+          )}
+        </>
+      ) : null}
+      {link.verified ? ', verified' : ''}
+    </span>
+  );
+}
 
 /**
  * The Checkstack tab on a catalog entity page (v1).
@@ -23,6 +65,9 @@ export function EntityCheckstackTab() {
   const { entity } = useEntity();
   const api = useApi(checkstackApiRef);
   const [environment, setEnvironment] = useState('production');
+  // Bumped when the viewer connects, so the link header re-resolves too (the
+  // widget surface reloads itself; the link header is a separate read).
+  const [refreshKey, setRefreshKey] = useState(0);
   const entityRef = entityRefFrom({
     kind: entity.kind,
     namespace: entity.metadata.namespace,
@@ -33,8 +78,9 @@ export function EntityCheckstackTab() {
     entityRef,
     environment,
     emptySubject: 'widgets',
+    onConnected: () => setRefreshKey(value => value + 1),
   });
-  const { links } = useEntityLinks({ entityRef, environment });
+  const { links } = useEntityLinks({ entityRef, environment, refreshKey });
 
   const primaryLink = links[0];
   const openUrl = primaryLink
@@ -45,10 +91,10 @@ export function EntityCheckstackTab() {
     <div className={styles.tab} data-testid="cs-entity-tab">
       <div className={styles.linkBar}>
         {primaryLink ? (
+          <LinkHeader link={primaryLink} />
+        ) : surface.status === 'needs-connect' ? (
           <span data-testid="cs-link-bar">
-            Linked to <strong>{primaryLink.systemName}</strong> by{' '}
-            {primaryLink.provenance}
-            {primaryLink.verified ? ', verified' : ''}
+            Connect Checkstack to see this component&apos;s link
           </span>
         ) : (
           <span data-testid="cs-link-bar">This component is not linked to a Checkstack system</span>

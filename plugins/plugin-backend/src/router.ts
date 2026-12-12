@@ -28,6 +28,7 @@ import {
   revokeToken,
 } from './oauth';
 import { buildSetupCheck } from './setup-check';
+import { fetchCurrentUserProfile } from './profile';
 import type { CheckstackTokenStore, StoredClient } from './token-store';
 
 /**
@@ -230,6 +231,15 @@ export function createRouter(options: RouterOptions): Router {
       res.json({ connected: false, userRef: userEntityRef });
       return;
     }
+    // Name the connected person, not their raw Checkstack user id: read the
+    // viewer's own profile AS the viewer (a failure falls back to id_token claims).
+    const profile = await withAccessToken(userEntityRef, accessToken =>
+      fetchCurrentUserProfile({
+        fetchImpl,
+        baseUrl: config.baseUrl,
+        accessToken,
+      }),
+    ).catch(() => undefined);
     res.json({
       connected: true,
       userRef: userEntityRef,
@@ -241,9 +251,9 @@ export function createRouter(options: RouterOptions): Router {
       // actions (a denied action is never shown).
       canManage: tokens.scopes.includes('checkstack:write'),
       checkstackUser: {
-        id: tokens.identity?.sub ?? userEntityRef,
-        name: tokens.identity?.name ?? tokens.identity?.sub ?? userEntityRef,
-        email: tokens.identity?.email,
+        id: profile?.id ?? tokens.identity?.sub ?? userEntityRef,
+        name: profile?.name ?? tokens.identity?.name ?? tokens.identity?.sub ?? userEntityRef,
+        email: profile?.email ?? tokens.identity?.email,
       },
     });
   });

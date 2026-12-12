@@ -79,6 +79,14 @@ export const entityLinkSchema = z.object({
   provenance: entityLinkProvenanceSchema,
   verified: z.boolean(),
   environment: widgetEnvironmentSchema,
+  /**
+   * The link's readable source, e.g. "catalog-info.yaml in acme/payments" (an
+   * annotation link only; a suggestion has none). The tab shows it next to the
+   * provenance, never a raw `url:` location.
+   */
+  source: z.string().min(1).max(WIDGET_DATA_LIMITS.maxTextLength).optional(),
+  /** A browsable URL for the source, when the location is a URL. */
+  sourceUrl: z.string().min(1).max(WIDGET_DATA_LIMITS.maxUrlLength).optional(),
 });
 export type EntityLink = z.infer<typeof entityLinkSchema>;
 

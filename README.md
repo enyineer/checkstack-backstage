@@ -43,6 +43,14 @@ checkstack:
 The setup checker page (`/checkstack/setup`) reports anything missing, including
 whether Dynamic Client Registration or the static client is in use.
 
+**Decision on `checkstack.tokenEncryptionSecret`:** the plugin needs no extra
+secret. With `checkstack.tokenEncryptionSecret` unset it derives a
+plugin-scoped AES-256-GCM key from the backend's own signing secret
+(`backend.auth.keys[0].secret`), so setup stays `checkstack.baseUrl`-only. Set
+the key explicitly only to use a dedicated secret, for example when the backend
+signing key rotates independently. The setup checker states which of the two is
+active.
+
 This repo is a preview: the packages are not published to npm, so `yarn add`
 resolves them through a workspace or a `file:`/`link:` reference until the owner
 publishes them.

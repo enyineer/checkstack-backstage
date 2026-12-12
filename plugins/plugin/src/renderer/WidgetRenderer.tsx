@@ -288,7 +288,7 @@ export function WidgetRenderer({ layout, data, now }: WidgetRendererProps) {
         }).slice(0, node.maxRows ?? 50);
         return (
           <div className={elementClassName({ node })}>
-            <WidgetTable columns={node.columns} rows={rows} />
+            <WidgetTable columns={node.columns} rows={rows} now={instant} />
           </div>
         );
       }

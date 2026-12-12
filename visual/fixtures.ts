@@ -431,6 +431,8 @@ export const links: EntityLink[] = [
     provenance: 'annotation',
     verified: true,
     environment: 'production',
+    source: 'catalog-info.yaml in acme/payments',
+    sourceUrl: 'https://github.com/acme/payments/catalog-info.yaml',
   },
   {
     entityRef: 'component:default/search-indexer',
@@ -458,8 +460,8 @@ export const linkReview: LinkReview = {
       systemId: 'sys_payments',
       systemName: 'Payments API',
       provenance: 'annotation',
-      location:
-        'linked by annotation in url:https://github.com/acme/payments/catalog-info.yaml',
+      location: 'catalog-info.yaml in acme/payments',
+      sourceUrl: 'https://github.com/acme/payments/catalog-info.yaml',
       ignored: false,
     },
     {
@@ -485,8 +487,8 @@ export const linkReview: LinkReview = {
       systemId: 'sys_payments',
       systemName: 'Payments API',
       provenance: 'annotation',
-      location:
-        'linked by annotation in url:https://github.com/acme/legacy/catalog-info.yaml',
+      location: 'catalog-info.yaml in acme/legacy',
+      sourceUrl: 'https://github.com/acme/legacy/catalog-info.yaml',
       ignored: true,
       ignoredBy: 'user:default/jane.doe',
       ignoredAt: '2026-12-11T09:00:00.000Z',

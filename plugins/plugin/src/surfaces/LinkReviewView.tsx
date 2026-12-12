@@ -42,12 +42,34 @@ interface Row {
   systemName: string;
   provenance: BackstageLinkProvenance;
   location: string;
+  /** A browsable URL for the readable source, when it is a URL. */
+  sourceUrl?: string;
   ignored: boolean;
   /** The suggestion's own reason label, when it is a suggestion. */
   reason?: SuggestedEntityLink['reason'];
 }
 
 const EMPTY: LinkReview = { claims: [], suggestions: [], ignored: [] };
+
+/** The "Why" cell: a readable source, linked when it is a URL, else the reason. */
+function SourceCell({ row }: { row: Row }) {
+  if (row.location === '') {
+    return <span>{why({ provenance: row.provenance })}</span>;
+  }
+  if (row.sourceUrl) {
+    return (
+      <a
+        className={styles.footerLink}
+        href={row.sourceUrl}
+        target="_blank"
+        rel="noreferrer"
+      >
+        {row.location}
+      </a>
+    );
+  }
+  return <span>{row.location}</span>;
+}
 
 /**
  * The link review view (v5).
@@ -121,6 +143,7 @@ export function LinkReviewView() {
         systemName: claim.systemName,
         provenance: claim.provenance,
         location: claim.location,
+        ...(claim.sourceUrl ? { sourceUrl: claim.sourceUrl } : {}),
         ignored: false,
       })),
     [review.claims],
@@ -150,6 +173,7 @@ export function LinkReviewView() {
         systemName: claim.systemName,
         provenance: claim.provenance,
         location: claim.location,
+        ...(claim.sourceUrl ? { sourceUrl: claim.sourceUrl } : {}),
         ignored: true,
       })),
     [review.ignored],
@@ -256,12 +280,7 @@ export function LinkReviewView() {
                   <td>{row.entityRef}</td>
                   <td>{row.systemName}</td>
                   <td>
-                    <span
-                      className={styles.chip}
-                      data-tone={row.provenance === 'suggestion' ? 'neutral' : 'success'}
-                    >
-                      {row.location || why({ provenance: row.provenance })}
-                    </span>
+                    <SourceCell row={row} />
                   </td>
                   <td className={styles.linksActions}>
                     {canManage && row.provenance === 'suggestion' ? (

@@ -292,5 +292,9 @@
   color: var(--bui-fg-primary);
   border-bottom: 1px solid var(--bui-border-1);
   padding: var(--bui-space-1) var(--bui-space-2);
-  white-space: nowrap;
+  /* Cells wrap at word boundaries rather than push the table past the card
+     width, so a header is never clipped mid-word ("Severit..."). The default
+     `overflow-wrap` keeps a column at least as wide as its longest word, so a
+     status word like "Identified" is never broken mid-word. */
+  white-space: normal;
 }

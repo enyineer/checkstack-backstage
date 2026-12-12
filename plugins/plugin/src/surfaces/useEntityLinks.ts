@@ -21,9 +21,12 @@ export interface EntityLinksResult {
 export function useEntityLinks({
   entityRef,
   environment = 'production',
+  refreshKey = 0,
 }: {
   entityRef?: string;
   environment?: WidgetEnvironment;
+  /** Bump to re-resolve (e.g. after the viewer connects). */
+  refreshKey?: number;
 }): EntityLinksResult {
   const api = useApi(checkstackApiRef);
   const [links, setLinks] = useState<EntityLink[]>([]);
@@ -57,7 +60,7 @@ export function useEntityLinks({
     return () => {
       cancelled = true;
     };
-  }, [api, entityRef, environment]);
+  }, [api, entityRef, environment, refreshKey]);
 
   return { links, loading, error };
 }
