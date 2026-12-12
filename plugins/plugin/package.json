@@ -9,18 +9,20 @@
     "directory": "plugins/plugin"
   },
   "backstage": {
-    "role": "frontend-plugin"
+    "role": "frontend-plugin",
+    "pluginId": "checkstack",
+    "pluginPackages": [
+      "@checkstack/backstage-plugin",
+      "@checkstack/backstage-plugin-backend"
+    ]
   },
   "publishConfig": {
-    "access": "restricted"
+    "access": "public"
   },
   "main": "src/index.ts",
   "types": "src/index.ts",
   "exports": {
-    ".": {
-      "types": "./src/index.ts",
-      "default": "./src/index.ts"
-    },
+    ".": "./src/index.ts",
     "./package.json": "./package.json"
   },
   "files": [
@@ -53,8 +55,20 @@
     "react-dom": "^18.0.2",
     "react-router-dom": "^6.30.2"
   },
+  "sideEffects": false,
   "scripts": {
-    "test": "backstage-cli package test",
-    "lint": "backstage-cli package lint"
+    "build": "backstage-cli package build",
+    "clean": "backstage-cli package clean",
+    "lint": "backstage-cli package lint",
+    "postpack": "backstage-cli package postpack",
+    "prepack": "backstage-cli package prepack",
+    "test": "backstage-cli package test"
+  },
+  "typesVersions": {
+    "*": {
+      "package.json": [
+        "package.json"
+      ]
+    }
   }
 }

@@ -1899,6 +1899,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@checkstack/backstage-plugin-common@workspace:plugins/common"
   dependencies:
+    "@backstage/cli": "npm:^0.36.8"
     ajv: "npm:^8.17.1"
     zod: "npm:^4.2.1"
   languageName: unknown
