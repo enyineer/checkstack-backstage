@@ -65,7 +65,7 @@ const resolveWidget = async ({
   emptySubject,
 }: {
   descriptor: WidgetDescriptor;
-  entityRef?: string;
+  entityRef: string;
   environment: WidgetEnvironment;
   api: CheckstackApi;
   emptySubject?: string;
@@ -75,17 +75,6 @@ const resolveWidget = async ({
     loading: descriptor.layout.loading,
     error: descriptor.layout.error,
   };
-  if (!entityRef) {
-    return {
-      descriptor,
-      state: deriveWidgetViewState({
-        status: 'ready',
-        isEmpty: true,
-        emptySubject,
-        templates,
-      }),
-    };
-  }
   try {
     const envelope = await api.resolveWidgetData({
       widgetId: descriptor.id,
@@ -162,9 +151,17 @@ export function useWidgetSurface({
           setWidgets([]);
           return;
         }
+        // A home widget is not entity-scoped, so it resolves against the
+        // viewer's own entity ref (the contract requires one on every read).
+        const ref = entityRef ?? connection.userRef;
+        if (!ref) {
+          setErrorMessage('Checkstack did not report the connected user.');
+          setStatus('error');
+          return;
+        }
         const descriptors = await api.listWidgets({
           surface,
-          entityRef,
+          entityRef: ref,
           environment,
         });
         const resolved: ResolvedWidget[] = [];
@@ -172,7 +169,7 @@ export function useWidgetSurface({
           resolved.push(
             await resolveWidget({
               descriptor,
-              entityRef,
+              entityRef: ref,
               environment,
               api,
               emptySubject,

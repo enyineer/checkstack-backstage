@@ -1,0 +1,350 @@
+import '@backstage/ui/css/styles.css';
+import '../plugins/plugin/src/renderer/tokens.css';
+import './visual.css';
+
+import type { WidgetLayout } from '../plugins/common/src/index';
+import { ApiProvider } from '@backstage/core-app-api';
+import type { ApiHolder, ApiRef } from '@backstage/frontend-plugin-api';
+import { catalogApiRef, EntityProvider } from '@backstage/plugin-catalog-react';
+import type { Entity } from '@backstage/catalog-model';
+import { createRoot } from 'react-dom/client';
+import type { ReactNode } from 'react';
+
+import { checkstackApiRef } from '../plugins/plugin/src/api/client';
+import { ConnectCheckstack } from '../plugins/plugin/src/surfaces/ConnectCheckstack';
+import { EntityCheckstackCard } from '../plugins/plugin/src/surfaces/EntityCheckstackCard';
+import { EntityCheckstackTab } from '../plugins/plugin/src/surfaces/EntityCheckstackTab';
+import { HomeWidgetContent } from '../plugins/plugin/src/surfaces/HomeWidgets';
+import { LinkReviewView } from '../plugins/plugin/src/surfaces/LinkReviewView';
+import { PersonalConnection } from '../plugins/plugin/src/surfaces/PersonalConnection';
+import { SetupCheckerPage } from '../plugins/plugin/src/surfaces/SetupCheckerPage';
+import { WidgetBody } from '../plugins/plugin/src/surfaces/WidgetCard';
+import { WidgetRenderer } from '../plugins/plugin/src/renderer/WidgetRenderer';
+import {
+  BarChart,
+  Divider,
+  Gauge,
+  HeatStrip,
+  KeyValueList,
+  Sparkline,
+  StatusDot,
+  TimeSeries,
+  ToneBadge,
+  WidgetList,
+  WidgetTable,
+} from '../plugins/plugin/src/renderer/primitives';
+import {
+  entityCardWidgets,
+  entityEnvelopes,
+  entityWidgets,
+  homeWidgets,
+  links,
+  mockApi,
+} from './fixtures';
+
+const NOW = Date.parse('2026-12-11T22:00:00.000Z');
+
+const entity: Entity = {
+  apiVersion: 'backstage.io/v1alpha1',
+  kind: 'Component',
+  metadata: {
+    name: 'payments-api',
+    namespace: 'default',
+    annotations: { 'checkstack.dev/system-id': 'sys_payments' },
+  },
+  spec: { type: 'service', owner: 'payments-team', lifecycle: 'production' },
+};
+
+/** Every element of the vocabulary in one layout. */
+const elementLayout: WidgetLayout = {
+  version: 1,
+  root: {
+    type: 'stack',
+    children: [
+      {
+        type: 'row',
+        wrap: true,
+        children: [
+          { type: 'stat', label: 'Open problems', value: { path: 'openProblems' }, tone: 'warning' },
+          { type: 'bigNumber', value: { path: 'availability', format: 'percent' }, label: 'SLO availability' },
+          { type: 'badge', text: 'Open', tone: 'info' },
+          { type: 'statusDot', tone: 'success', label: 'Healthy' },
+          { type: 'icon', name: 'check-circle' },
+        ],
+      },
+      { type: 'divider', label: 'Details' },
+      { type: 'text', markdown: 'A **sanitised** markdown block with a [link](https://checkstack.example.com).' },
+      {
+        type: 'keyValue',
+        items: [
+          { key: 'Owner', value: { path: 'owner' } },
+          { key: 'Budget left', value: { path: 'budgetLeft', format: 'percent' }, tone: 'warning' },
+        ],
+      },
+      { type: 'list', items: { path: 'problems' } },
+      {
+        type: 'table',
+        columns: [
+          { key: 'name', label: 'Check' },
+          { key: 'detail', label: 'Result' },
+        ],
+        rows: { path: 'checks' },
+      },
+      { type: 'progress', value: { path: 'budgetLeft' }, max: { path: 'budgetTotal' }, label: 'Budget used' },
+      { type: 'sparkline', data: { path: 'latency' }, tone: 'info' },
+      { type: 'timeSeries', data: { path: 'series' }, tone: 'info' },
+      { type: 'bar', data: { path: 'bySeverity' } },
+      { type: 'heatStrip', data: { path: 'uptime' }, scale: ['success', 'warning', 'danger'] },
+      { type: 'link', text: 'Open in Checkstack', href: 'https://checkstack.example.com/systems/sys_payments' },
+      {
+        type: 'columns',
+        columns: [
+          { width: 1, children: [{ type: 'text', markdown: 'Column one' }] },
+          { width: 2, children: [{ type: 'text', markdown: 'Column two' }] },
+        ],
+      },
+      {
+        type: 'grid',
+        columns: 3,
+        children: [
+          { type: 'badge', text: 'One' },
+          { type: 'badge', text: 'Two' },
+          { type: 'badge', text: 'Three' },
+        ],
+      },
+      {
+        type: 'section',
+        title: 'A section',
+        description: 'With a description',
+        children: [{ type: 'text', markdown: 'Section body' }],
+      },
+    ],
+  },
+};
+
+const elementData: Record<string, unknown> = {
+  openProblems: 2,
+  availability: 0.9982,
+  owner: 'payments-team',
+  budgetLeft: 41,
+  budgetTotal: 100,
+  latency: [12, 18, 14, 22, 19, 31, 26, 24, 20, 17],
+  series: [
+    { at: '2026-12-11T18:00:00Z', value: 12 },
+    { at: '2026-12-11T19:00:00Z', value: 20 },
+    { at: '2026-12-11T20:00:00Z', value: 17 },
+    { at: '2026-12-11T21:00:00Z', value: 28 },
+    { at: '2026-12-11T22:00:00Z', value: 22 },
+  ],
+  bySeverity: [
+    { label: 'critical', value: 1, tone: 'danger' },
+    { label: 'warning', value: 2, tone: 'warning' },
+    { label: 'info', value: 4, tone: 'info' },
+  ],
+  uptime: Array.from({ length: 30 }, (_, index) => ({
+    label: `d${index + 1}`,
+    value: 96 + Math.round(Math.sin(index / 3) * 4),
+  })),
+  problems: [
+    { title: 'p95 latency above 800 ms', subtitle: 'Critical - Open - 12 min ago', tone: 'danger' },
+    { title: 'Error spike in payments logs', subtitle: 'Warning - Recovering - 3 h ago', tone: 'warning' },
+  ],
+  checks: [
+    { name: 'HTTP /healthz', detail: '200 in 42 ms' },
+    { name: 'Checkout flow', detail: 'Degraded: response time 1.4 s' },
+  ],
+};
+
+/** The primitives BUI lacks, one by one. */
+function PrimitiveGallery() {
+  return (
+    <div className="grid">
+      <ToneBadge text="Suggested" tone="info" />
+      <ToneBadge text="Exact" tone="success" />
+      <ToneBadge text="Ambiguous" tone="warning" />
+      <ToneBadge text="Critical" tone="danger" />
+      <StatusDot tone="success" label="Healthy" />
+      <StatusDot tone="warning" label="Degraded" />
+      <StatusDot tone="danger" label="Critical" />
+      <Divider label="Divider" />
+      <KeyValueList
+        items={[
+          { key: 'Owner', value: 'payments-team' },
+          { key: 'Budget', value: '41%', tone: 'warning' },
+        ]}
+      />
+      <Gauge value={41} max={100} label="Budget used" valueText="41%" />
+      <Sparkline values={[12, 18, 14, 22, 19, 31, 26, 24]} />
+      <TimeSeries
+        points={[
+          { at: 'a', value: 12 },
+          { at: 'b', value: 20 },
+          { at: 'c', value: 17 },
+          { at: 'd', value: 28 },
+        ]}
+      />
+      <BarChart
+        bars={[
+          { label: 'critical', value: 1, tone: 'danger' },
+          { label: 'warning', value: 2, tone: 'warning' },
+          { label: 'info', value: 4, tone: 'info' },
+        ]}
+      />
+      <HeatStrip
+        cells={Array.from({ length: 30 }, (_, index) => ({
+          label: `d${index + 1}`,
+          value: 96 + Math.round(Math.sin(index / 3) * 4),
+        }))}
+        scale={['success', 'warning', 'danger']}
+      />
+      <WidgetList
+        items={[
+          { title: 'p95 latency above 800 ms', subtitle: 'Critical - 12 min ago', tone: 'danger' },
+          { title: 'Error spike in payments logs', subtitle: 'Warning - 3 h ago', tone: 'warning' },
+        ]}
+      />
+      <WidgetTable
+        columns={[
+          { key: 'name', label: 'Check' },
+          { key: 'detail', label: 'Result' },
+        ]}
+        rows={[
+          { name: 'HTTP /healthz', detail: '200 in 42 ms' },
+          { name: 'Checkout flow', detail: 'Degraded: response time 1.4 s' },
+        ]}
+      />
+    </div>
+  );
+}
+
+/** A named surface rendered in light and dark. */
+function Shot({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <section className="shotGroup">
+      <h2 className="shotTitle">{name}</h2>
+      <div className="shotRow">
+        <div className="shot" data-shot={`${name}-light`}>
+          <div className="frame">{children}</div>
+        </div>
+        <div className="shot" data-shot={`${name}-dark`} data-theme-mode="dark">
+          <div className="frame">{children}</div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const catalogApi = {
+  getEntities: async () => ({
+    items: links.map(link => ({
+      apiVersion: 'backstage.io/v1alpha1',
+      kind: 'Component',
+      metadata: {
+        name: link.entityRef.split('/')[1],
+        namespace: 'default',
+      },
+      spec: {},
+    })),
+  }),
+};
+
+/**
+ * A minimal ApiHolder for the visual page, so the real surfaces render against
+ * mock data without a full Backstage app. `visual/` is a dev-only harness and is
+ * never published.
+ */
+const apiMap = new Map<string, unknown>([
+  [checkstackApiRef.id, mockApi],
+  [catalogApiRef.id, catalogApi],
+]);
+const apiHolder: ApiHolder = {
+  get: <T,>(ref: ApiRef<T>): T | undefined => {
+    const entry = apiMap.get(ref.id);
+    return entry === undefined ? undefined : (entry as T);
+  },
+};
+
+function Gallery() {
+  const descriptor = entityWidgets[0];
+  return (
+    <ApiProvider apis={apiHolder}>
+      <div className="page">
+        <h1 className="pageTitle">Checkstack Backstage plugin: every element and every surface</h1>
+
+        <Shot name="primitives">
+          <PrimitiveGallery />
+        </Shot>
+
+        <Shot name="elements">
+          <WidgetRenderer layout={elementLayout} data={elementData} now={NOW} />
+        </Shot>
+
+        <Shot name="states">
+          <div className="grid">
+            <WidgetBody descriptor={descriptor} state={{ kind: 'loading' }} />
+            <WidgetBody
+              descriptor={descriptor}
+              state={{ kind: 'empty', text: 'No problems you can see' }}
+            />
+            <WidgetBody
+              descriptor={descriptor}
+              state={{ kind: 'error', message: 'Checkstack is unreachable.', staleFreshAt: '2026-12-11T14:02:00.000Z' }}
+            />
+            <div className="deniedNote">
+              denied renders nothing
+              <WidgetBody descriptor={descriptor} state={{ kind: 'denied' }} />
+            </div>
+          </div>
+        </Shot>
+
+        <Shot name="connect">
+          <ConnectCheckstack onConnect={() => {}} />
+        </Shot>
+
+        <Shot name="entity-tab">
+          <EntityProvider entity={entity}>
+            <EntityCheckstackTab />
+          </EntityProvider>
+        </Shot>
+
+        <Shot name="entity-card">
+          <EntityProvider entity={entity}>
+            <EntityCheckstackCard />
+          </EntityProvider>
+        </Shot>
+
+        <Shot name="home-widgets">
+          <div className="homeGrid">
+            {homeWidgets.map(item => (
+              <div className="homeCell" key={item.id}>
+                <h3 className="shotTitle">{item.title}</h3>
+                <HomeWidgetContent widgetId={item.id} />
+              </div>
+            ))}
+          </div>
+        </Shot>
+
+        <Shot name="setup-checker">
+          <SetupCheckerPage />
+        </Shot>
+
+        <Shot name="link-review">
+          <LinkReviewView />
+        </Shot>
+
+        <Shot name="personal-connection">
+          <PersonalConnection />
+        </Shot>
+
+        <p className="footnote">
+          Entity card fixtures: {entityCardWidgets.length}, entity envelopes:{' '}
+          {Object.keys(entityEnvelopes).length}, home widgets: {homeWidgets.length}.
+        </p>
+      </div>
+    </ApiProvider>
+  );
+}
+
+const container = document.getElementById('root');
+if (!container) throw new Error('Missing #root');
+createRoot(container).render(<Gallery />);

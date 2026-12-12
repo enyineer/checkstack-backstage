@@ -138,6 +138,7 @@
   overflow: hidden;
 }
 .barFill {
+  display: block;
   height: 100%;
   border-radius: var(--bui-radius-full);
   background: var(--cs-tone-fg, var(--bui-fg-info));

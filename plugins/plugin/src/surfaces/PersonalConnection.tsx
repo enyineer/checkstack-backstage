@@ -5,6 +5,7 @@ import { useApi } from '@backstage/frontend-plugin-api';
 import { useCallback, useEffect, useState } from 'react';
 
 import { checkstackApiRef } from '../api/client';
+import { formatAbsoluteTime } from '../renderer/resolve';
 import { ConnectCheckstack } from './ConnectCheckstack';
 import styles from './surfaces.module.css';
 
@@ -105,8 +106,10 @@ export function PersonalConnection() {
               </span>
               <span className={styles.connectionNote}>
                 {methodLabel({ method: connection.method })}
-                {connection.connectedAt ? ` on ${connection.connectedAt}` : ''} - Backstage
-                notifications from Checkstack go to you here.
+                {connection.connectedAt
+                  ? ` on ${formatAbsoluteTime({ value: connection.connectedAt, now: Date.now() }) ?? connection.connectedAt}`
+                  : ''}{' '}
+                - Backstage notifications from Checkstack go to you here.
               </span>
             </div>
             <Button

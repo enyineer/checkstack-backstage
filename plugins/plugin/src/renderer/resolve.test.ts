@@ -175,4 +175,8 @@ describe('empty detection', () => {
       isWidgetDataEmpty({ data: { problems: [], unrelated: 'x' }, keys: ['problems'] }),
     ).toBe(true);
   });
+
+  it('treats a payload with no fields at all as non-empty (a static widget renders)', () => {
+    expect(isWidgetDataEmpty({ data: {} })).toBe(false);
+  });
 });

@@ -25,7 +25,7 @@
   color: var(--bui-fg-secondary);
 }
 .footerLink {
-  color: var(--bui-accent-fg);
+  color: var(--bui-fg-info);
 }
 .footerNote {
   color: var(--bui-fg-secondary);
@@ -74,7 +74,7 @@
   padding: var(--bui-space-6);
 }
 .connectIcon {
-  color: var(--bui-accent-fg);
+  color: var(--bui-fg-info);
 }
 .connectTitle {
   font-size: var(--bui-font-size-6);
@@ -199,7 +199,7 @@
   cursor: pointer;
 }
 .linksTabActive {
-  color: var(--bui-accent-fg);
+  color: var(--bui-fg-info);
   border-bottom: 2px solid var(--bui-accent-bg);
 }
 .linksTable {

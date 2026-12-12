@@ -427,9 +427,10 @@ export function isWidgetDataEmpty({
   data: Record<string, unknown>;
   keys?: string[];
 }): boolean {
-  const values = keys
-    ? keys.map(key => data[key])
-    : Object.values(data);
+  const values = keys ? keys.map(key => data[key]) : Object.values(data);
+  // A widget that carries no data fields at all (a purely static layout) is not
+  // "empty": there is nothing missing, so it renders.
+  if (values.length === 0) return false;
   return values.every(value => {
     if (value === undefined || value === null) return true;
     if (Array.isArray(value)) return value.length === 0;

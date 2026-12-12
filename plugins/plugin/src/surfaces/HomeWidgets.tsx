@@ -37,7 +37,7 @@ const pickWidget = ({
 export function HomeWidgetContent({ widgetId }: HomeWidgetContentProps) {
   const surface = useWidgetSurface({
     surface: 'home',
-    emptySubject: 'data you can see',
+    emptySubject: 'data',
   });
 
   if (surface.status === 'needs-connect') {

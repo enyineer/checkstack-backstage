@@ -24,7 +24,7 @@ export function EntityCheckstackCard() {
   const surface = useWidgetSurface({
     surface: 'entity-card',
     entityRef,
-    emptySubject: 'status you can see',
+    emptySubject: 'status',
   });
 
   if (surface.status === 'needs-connect') {

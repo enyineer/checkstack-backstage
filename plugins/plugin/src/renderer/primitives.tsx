@@ -2,6 +2,7 @@ import { isAllowedWidgetLink, type WidgetTone } from '@checkstack/backstage-plug
 import { Link } from '@backstage/ui';
 import type { ReactNode } from 'react';
 
+import './tokens.css';
 import type {
   ResolvedBar,
   ResolvedCell,

@@ -32,4 +32,26 @@ describe('the tone bridge', () => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(css).not.toMatch(/\b(rgb|rgba|hsl|hsla)\(/);
   });
+
+  it('never uses an on-accent foreground token as a text colour', () => {
+    // `--bui-accent-fg` is the foreground ON an accent fill (white in light
+    // mode), so using it for text makes the text invisible. Every plugin
+    // stylesheet must use a foreground token family instead.
+    const stylesheets = [
+      'tokens.css',
+      'primitives.module.css',
+      'renderer.module.css',
+      '../surfaces/surfaces.module.css',
+    ];
+    const offenders: string[] = [];
+    for (const relative of stylesheets) {
+      const content = readFileSync(join(__dirname, relative), 'utf8');
+      for (const line of content.split('\n')) {
+        if (/^\s*color:\s*var\(--bui-accent-fg/.test(line)) {
+          offenders.push(`${relative}: ${line.trim()}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
 });
