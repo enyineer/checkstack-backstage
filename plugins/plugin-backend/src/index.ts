@@ -10,6 +10,12 @@ export { decryptSecret, deriveKey, encryptSecret } from './crypto';
 export { createRouter, type RouterOptions } from './router';
 export { redirectUriFor, registerClient, type RegisterClientResult } from './dcr';
 export { EmbedDeniedError, EmbedProxy, EmbedUnauthorizedError } from './embed-proxy';
+export { LinkReviewProxy } from './link-review-proxy';
+export {
+  callOrpc,
+  errorMessageFrom,
+  unwrapJsonEnvelope,
+} from './orpc-transport';
 export { buildSetupCheck } from './setup-check';
 export {
   buildAuthorizationUrl,

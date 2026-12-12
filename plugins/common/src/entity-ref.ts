@@ -68,6 +68,9 @@ export function formatBackstageEntityRef({
   return `${ref.kind}:${ref.namespace}/${ref.name}`;
 }
 
+/** A Checkstack system id (a platform resource id). */
+export const checkstackSystemIdSchema = z.string().min(1).max(128);
+
 /** A validated Backstage entity ref string. */
 export const backstageEntityRefSchema = z
   .string()

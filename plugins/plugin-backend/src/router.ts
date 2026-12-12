@@ -1,7 +1,11 @@
 import {
+  acceptSuggestedLinkInputSchema,
+  getLinkReviewEntryInputSchema,
   listWidgetsInputSchema,
+  rejectEntityLinkInputSchema,
   resolveEntityLinksInputSchema,
   resolveWidgetDataInputSchema,
+  restoreEntityLinkInputSchema,
 } from '@checkstack/backstage-plugin-common';
 import type {
   HttpAuthService,
@@ -12,7 +16,9 @@ import type { Request, Response } from 'express';
 
 import type { CheckstackConfig } from './config';
 import { redirectUriFor } from './dcr';
-import { EmbedDeniedError, EmbedProxy, EmbedUnauthorizedError } from './embed-proxy';
+import { EmbedProxy } from './embed-proxy';
+import { EmbedDeniedError, EmbedUnauthorizedError } from './orpc-transport';
+import type { LinkReviewProxy } from './link-review-proxy';
 import {
   buildAuthorizationUrl,
   createPkcePair,
@@ -38,6 +44,8 @@ export interface RouterOptions {
   config: CheckstackConfig;
   tokenStore: CheckstackTokenStore;
   embedProxy: EmbedProxy;
+  /** The proxy of the Checkstack linking procedures (link review Link/Reject). */
+  linkReviewProxy: LinkReviewProxy;
   fetchImpl: typeof fetch;
   logger: LoggerService;
   httpAuth: HttpAuthService;
@@ -62,6 +70,7 @@ export function createRouter(options: RouterOptions): Router {
     config,
     tokenStore,
     embedProxy,
+    linkReviewProxy,
     fetchImpl,
     logger,
     httpAuth,
@@ -372,6 +381,54 @@ export function createRouter(options: RouterOptions): Router {
       embedProxy.resolveEntityLinks({
         accessToken,
         input: resolveEntityLinksInputSchema.parse(body),
+      }),
+    );
+  });
+
+  // The link review Link/Reject actions. They are Checkstack procedures, gated
+  // on the viewer's own manage rights on the named system, proxied AS the viewer.
+  router.get('/links/review', async (req, res) => {
+    await handleEmbed(req, res, accessToken =>
+      linkReviewProxy.listLinkReview({ accessToken }),
+    );
+  });
+
+  router.post('/links/accept', async (req, res) => {
+    const body: unknown = req.body;
+    await handleEmbed(req, res, accessToken =>
+      linkReviewProxy.acceptSuggestedLink({
+        accessToken,
+        input: acceptSuggestedLinkInputSchema.parse(body),
+      }),
+    );
+  });
+
+  router.post('/links/reject', async (req, res) => {
+    const body: unknown = req.body;
+    await handleEmbed(req, res, accessToken =>
+      linkReviewProxy.rejectEntityLink({
+        accessToken,
+        input: rejectEntityLinkInputSchema.parse(body),
+      }),
+    );
+  });
+
+  router.post('/links/restore', async (req, res) => {
+    const body: unknown = req.body;
+    await handleEmbed(req, res, accessToken =>
+      linkReviewProxy.restoreEntityLink({
+        accessToken,
+        input: restoreEntityLinkInputSchema.parse(body),
+      }),
+    );
+  });
+
+  router.post('/links/entry', async (req, res) => {
+    const body: unknown = req.body;
+    await handleEmbed(req, res, accessToken =>
+      linkReviewProxy.getLinkReviewEntry({
+        accessToken,
+        input: getLinkReviewEntryInputSchema.parse(body),
       }),
     );
   });

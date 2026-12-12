@@ -111,7 +111,10 @@ export async function buildSetupCheck({
     id: 'tokens',
     label: 'Per-user tokens encrypted',
     status: config.tokenEncryptionSecret ? 'ok' : 'error',
-    detail: 'checkstack.tokenEncryptionSecret is set; tokens are AES-256-GCM encrypted at rest.',
+    detail:
+      config.tokenEncryptionSecretSource === 'config'
+        ? 'checkstack.tokenEncryptionSecret is set; tokens are AES-256-GCM encrypted at rest.'
+        : 'Derived a plugin-scoped key from backend.auth.keys[0].secret; tokens are AES-256-GCM encrypted at rest. Set checkstack.tokenEncryptionSecret to use a dedicated secret instead.',
   });
 
   items.push({
@@ -131,8 +134,8 @@ export async function buildSetupCheck({
     registration,
     items,
     install: {
-      app: 'yarn --cwd packages/app add @checkstack/backstage-plugin',
-      backend: 'yarn --cwd packages/backend add @checkstack/backstage-plugin-backend',
+      app: 'yarn workspace app add @checkstack/backstage-plugin',
+      backend: 'yarn workspace backend add @checkstack/backstage-plugin-backend @checkstack/backstage-plugin-catalog-backend-module',
       config: `checkstack.baseUrl: ${config.baseUrl}`,
     },
   };

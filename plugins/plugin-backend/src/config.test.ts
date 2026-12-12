@@ -22,7 +22,7 @@ describe('readCheckstackConfig', () => {
     expect(() => readCheckstackConfig({ config })).toThrow(/checkstack.baseUrl/);
   });
 
-  it('requires the token encryption secret', () => {
+  it('requires a token encryption secret from either source', () => {
     const config = new ConfigReader({
       checkstack: { baseUrl: 'https://checkstack.example.com' },
       backend: { baseUrl: 'https://backstage.example.com' },
@@ -30,6 +30,35 @@ describe('readCheckstackConfig', () => {
     expect(() => readCheckstackConfig({ config })).toThrow(
       /tokenEncryptionSecret/,
     );
+  });
+
+  it('derives a plugin-scoped key from the backend signing secret', () => {
+    const config = new ConfigReader({
+      checkstack: { baseUrl: 'https://checkstack.example.com' },
+      backend: {
+        baseUrl: 'https://backstage.example.com',
+        auth: { keys: [{ secret: 'backend-signing-secret' }] },
+      },
+    });
+    const result = readCheckstackConfig({ config });
+    expect(result.tokenEncryptionSecret).toBe('backend-signing-secret');
+    expect(result.tokenEncryptionSecretSource).toBe('backend-signing-key');
+  });
+
+  it('prefers the plugin secret and records the source', () => {
+    const config = new ConfigReader({
+      checkstack: {
+        baseUrl: 'https://checkstack.example.com',
+        tokenEncryptionSecret: 'plugin-secret',
+      },
+      backend: {
+        baseUrl: 'https://backstage.example.com',
+        auth: { keys: [{ secret: 'backend-signing-secret' }] },
+      },
+    });
+    const result = readCheckstackConfig({ config });
+    expect(result.tokenEncryptionSecret).toBe('plugin-secret');
+    expect(result.tokenEncryptionSecretSource).toBe('config');
   });
 
   it('requires both static client keys or neither', () => {

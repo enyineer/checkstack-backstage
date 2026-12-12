@@ -7,6 +7,7 @@ import { readCheckstackConfig } from './config';
 import { deriveKey } from './crypto';
 import { redirectUriFor, registerClient } from './dcr';
 import { EmbedProxy } from './embed-proxy';
+import { LinkReviewProxy } from './link-review-proxy';
 import { BACKSTAGE_OAUTH_REDIRECT_PATH } from '@checkstack/backstage-plugin-common';
 import { createRouter } from './router';
 import { migrate } from './schema';
@@ -37,9 +38,17 @@ export const checkstackPlugin = createBackendPlugin({
 
         const tokenStore = new CheckstackTokenStore({
           knex,
-          key: deriveKey({ secret: checkstackConfig.tokenEncryptionSecret }),
+          // Scope the key to this plugin, so a key derived from the backend's
+          // signing secret is not the same bytes as any other plugin's.
+          key: deriveKey({
+            secret: `checkstack-backstage:${checkstackConfig.tokenEncryptionSecret}`,
+          }),
         });
         const embedProxy = new EmbedProxy({
+          fetchImpl: fetch,
+          baseUrl: checkstackConfig.baseUrl,
+        });
+        const linkReviewProxy = new LinkReviewProxy({
           fetchImpl: fetch,
           baseUrl: checkstackConfig.baseUrl,
         });
@@ -100,6 +109,7 @@ export const checkstackPlugin = createBackendPlugin({
             config: checkstackConfig,
             tokenStore,
             embedProxy,
+            linkReviewProxy,
             fetchImpl: fetch,
             logger,
             httpAuth,

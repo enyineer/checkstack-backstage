@@ -16,6 +16,7 @@ const VENDORED_SCHEMA = readFileSync(
 const config: CheckstackConfig = {
   baseUrl: 'https://checkstack.example.com',
   tokenEncryptionSecret: 'secret',
+  tokenEncryptionSecretSource: 'config',
   backendBaseUrl: 'https://backstage.example.com',
 };
 

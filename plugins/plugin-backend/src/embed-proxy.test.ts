@@ -16,16 +16,18 @@ describe('EmbedProxy', () => {
       calls.push({ url: String(url), init });
       return jsonResponse({
         status: 200,
-        body: [
-          {
-            id: 'health.overview',
-            surface: 'entity-section',
-            title: 'Health',
-            appliesTo: {},
-            environment: 'production',
-            layout: { version: 1, root: { type: 'text', markdown: 'ok' } },
-          },
-        ],
+        body: {
+          json: [
+            {
+              id: 'health.overview',
+              surface: 'entity-section',
+              title: 'Health',
+              appliesTo: {},
+              environment: 'production',
+              layout: { version: 1, root: { type: 'text', markdown: 'ok' } },
+            },
+          ],
+        },
       });
     }) as typeof fetch;
 
@@ -39,6 +41,10 @@ describe('EmbedProxy', () => {
     expect(calls[0].url).toBe('https://checkstack.example.com/api/embed/v1/listWidgets');
     const headers = calls[0].init?.headers as Record<string, string>;
     expect(headers.Authorization).toBe('Bearer viewer-token');
+    // Checkstack's oRPC RPC wire protocol wraps the input in a `json` key.
+    expect(JSON.parse(String(calls[0].init?.body))).toEqual({
+      json: { surface: 'entity-section', entityRef: 'component:default/x', environment: 'production' },
+    });
   });
 
   it('maps 401 to an unauthorized error', async () => {

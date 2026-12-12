@@ -5,9 +5,17 @@ import type { Config } from '@backstage/config';
  *
  * Setup is intentionally tiny: `checkstack.baseUrl` is the only required key.
  * The optional `clientId` / `clientSecret` are the pre-registered static client
- * fallback used when Checkstack's Dynamic Client Registration is off. The token
- * encryption secret protects the per-user refresh tokens at rest.
+ * fallback used when Checkstack's Dynamic Client Registration is off.
+ *
+ * The token encryption secret protects the per-user refresh tokens at rest. It
+ * is `checkstack.tokenEncryptionSecret` when set; otherwise the plugin derives a
+ * plugin-scoped key from the backend's existing signing secret
+ * (`backend.auth.keys[0].secret`), so setup can stay `checkstack.baseUrl`-only.
+ * `tokenEncryptionSecretSource` records which of the two was used, so the setup
+ * checker can explain it.
  */
+export type TokenEncryptionSecretSource = 'config' | 'backend-signing-key';
+
 export interface CheckstackConfig {
   /** The Checkstack base URL, e.g. `https://checkstack.example.com`. */
   baseUrl: string;
@@ -17,6 +25,8 @@ export interface CheckstackConfig {
   clientSecret?: string;
   /** The secret used to encrypt per-user tokens at rest (AES-256-GCM). */
   tokenEncryptionSecret: string;
+  /** Where `tokenEncryptionSecret` came from, for the setup checker. */
+  tokenEncryptionSecretSource: TokenEncryptionSecretSource;
   /** The Backstage backend's own external base URL, for the OAuth redirect URI. */
   backendBaseUrl: string;
 }
@@ -29,12 +39,18 @@ export function readCheckstackConfig({ config }: { config: Config }): Checkstack
       'Missing `checkstack.baseUrl`. Set it to your Checkstack instance URL, e.g. https://checkstack.example.com',
     );
   }
-  const tokenEncryptionSecret = config.getOptionalString(
-    'checkstack.tokenEncryptionSecret',
-  );
+  // Prefer the plugin's own secret; otherwise reuse the backend's existing
+  // signing secret (the plugin scopes the derived key), so setup stays
+  // `checkstack.baseUrl`-only.
+  const explicitSecret = config.getOptionalString('checkstack.tokenEncryptionSecret');
+  const backendSigningSecret = config
+    .getOptionalConfigArray('backend.auth.keys')
+    ?.find(key => key.getOptionalString('secret') !== undefined)
+    ?.getString('secret');
+  const tokenEncryptionSecret = explicitSecret ?? backendSigningSecret;
   if (!tokenEncryptionSecret) {
     throw new Error(
-      'Missing `checkstack.tokenEncryptionSecret`. Set it to a long random string; it encrypts the per-user Checkstack tokens at rest.',
+      'Missing a token encryption secret. Set `checkstack.tokenEncryptionSecret` to a long random string, or configure `backend.auth.keys[0].secret` (the plugin derives a scoped key from it).',
     );
   }
   const backendBaseUrl = config.getString('backend.baseUrl');
@@ -50,6 +66,7 @@ export function readCheckstackConfig({ config }: { config: Config }): Checkstack
     clientId,
     clientSecret,
     tokenEncryptionSecret,
+    tokenEncryptionSecretSource: explicitSecret ? 'config' : 'backend-signing-key',
     backendBaseUrl: backendBaseUrl.replace(/\/$/, ''),
   };
 }

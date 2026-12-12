@@ -11,6 +11,7 @@ import type { Knex } from 'knex';
 import type { CheckstackConfig } from './config';
 import { deriveKey } from './crypto';
 import { EmbedProxy } from './embed-proxy';
+import { LinkReviewProxy } from './link-review-proxy';
 import { createRouter } from './router';
 import { migrate } from './schema';
 import { CheckstackTokenStore } from './token-store';
@@ -31,6 +32,7 @@ const config: CheckstackConfig = {
   clientId: 'static-id',
   clientSecret: 'static-secret',
   tokenEncryptionSecret: 'test-secret',
+  tokenEncryptionSecretSource: 'config',
   backendBaseUrl: 'https://backstage.example.com',
 };
 
@@ -55,20 +57,71 @@ const makeCheckstackFetch = () => {
     if (target.endsWith('/api/embed/v1/listWidgets')) {
       return jsonResponse({
         status: 200,
-        body: [
-          {
-            id: 'health.overview',
-            surface: 'entity-section',
-            title: 'Health',
-            appliesTo: {},
-            environment: 'production',
-            layout: { version: 1, root: { type: 'text', markdown: 'ok' } },
-          },
-        ],
+        body: {
+          json: [
+            {
+              id: 'health.overview',
+              surface: 'entity-section',
+              title: 'Health',
+              appliesTo: {},
+              environment: 'production',
+              layout: { version: 1, root: { type: 'text', markdown: 'ok' } },
+            },
+          ],
+        },
       });
     }
     if (target.endsWith('/api/embed/v1/resolveWidgetData')) {
       return new Response('', { status: 403 });
+    }
+    if (target.endsWith('/api/backstage/v1/listLinkReview')) {
+      return jsonResponse({
+        status: 200,
+        body: {
+          json: {
+            claims: [
+              {
+                entityRef: 'component:default/payments-api',
+                systemId: 'sys_1',
+                systemName: 'Payments API',
+                provenance: 'annotation',
+                location: 'linked by annotation in url:https://github.com/acme/payments/catalog-info.yaml',
+                ignored: false,
+              },
+            ],
+            suggestions: [
+              {
+                entityRef: 'component:default/search',
+                systemId: 'sys_2',
+                systemName: 'Search',
+                reason: 'similar-name',
+              },
+            ],
+            ignored: [],
+          },
+        },
+      });
+    }
+    if (target.endsWith('/api/backstage/v1/rejectEntityLink')) {
+      return jsonResponse({ status: 200, body: { json: { ignored: true } } });
+    }
+    if (target.endsWith('/api/backstage/v1/restoreEntityLink')) {
+      return jsonResponse({ status: 200, body: { json: { restored: true } } });
+    }
+    if (target.endsWith('/api/backstage/v1/acceptSuggestedLink')) {
+      return jsonResponse({
+        status: 200,
+        body: {
+          json: {
+            entityRef: 'component:default/search',
+            systemId: 'sys_2',
+            systemName: 'Search',
+            provenance: 'annotation',
+            location: 'accepted in Backstage for component:default/search',
+            ignored: false,
+          },
+        },
+      });
     }
     if (target.endsWith('/api/auth/oauth2/revoke')) {
       return new Response('', { status: 200 });
@@ -112,6 +165,7 @@ describe('checkstack backend router', () => {
         config,
         tokenStore,
         embedProxy: new EmbedProxy({ fetchImpl: checkstack.fetchImpl, baseUrl: config.baseUrl }),
+        linkReviewProxy: new LinkReviewProxy({ fetchImpl: checkstack.fetchImpl, baseUrl: config.baseUrl }),
         fetchImpl: checkstack.fetchImpl,
         logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn(), child: jest.fn() } as never,
         httpAuth: {
@@ -216,6 +270,38 @@ describe('checkstack backend router', () => {
     const body = (await response.json()) as { baseUrl: string; items: unknown[] };
     expect(body.baseUrl).toBe('https://checkstack.example.com');
     expect(body.items.length).toBeGreaterThan(0);
+  });
+
+  it('proxies the link review AS the viewer and rejects a link', async () => {
+    const start = await fetch(`${base}/connect/start`, { method: 'POST' });
+    const { authorizationUrl } = (await start.json()) as { authorizationUrl: string };
+    const state = new URL(authorizationUrl).searchParams.get('state');
+    await fetch(`${base}/oauth/callback?code=c&state=${state}`);
+
+    const review = await fetch(`${base}/links/review`);
+    expect(review.status).toBe(200);
+    const body = (await review.json()) as {
+      claims: Array<{ entityRef: string }>;
+      suggestions: Array<{ systemName: string }>;
+    };
+    expect(body.claims[0].entityRef).toBe('component:default/payments-api');
+    expect(body.suggestions[0].systemName).toBe('Search');
+
+    const rejected = await fetch(`${base}/links/reject`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        entityRef: 'component:default/payments-api',
+        systemId: 'sys_1',
+      }),
+    });
+    expect(rejected.status).toBe(200);
+    expect(await rejected.json()).toEqual({ ignored: true });
+  });
+
+  it('returns 401 for the link review before connecting', async () => {
+    const response = await fetch(`${base}/links/review`);
+    expect(response.status).toBe(401);
   });
 
   it('disconnects, revoking the token and forgetting it', async () => {
