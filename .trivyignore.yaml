@@ -1,0 +1,25 @@
+# Accepted vulnerabilities. Every entry names one advisory, says why it cannot
+# be fixed yet and EXPIRES: after `expired_at` Trivy reports it again and the
+# dependency gate fails, so the exception has to be re-justified or removed.
+#
+# react-router 6: the fixes exist only in react-router 7, and Backstage's
+# frontend (react-router-dom 6, @backstage/core-app-api) cannot run on 7.
+# Forcing 7 breaks the bundle at import time. Remove these entries once
+# Backstage supports react-router 7 and the plugin moves to it.
+vulnerabilities:
+  - id: CVE-2026-139998
+    paths: ["yarn.lock"]
+    statement: react-router 6 ReDoS in route matching; fixed only in 7.18.3+, which Backstage cannot run.
+    expired_at: 2027-03-12
+  - id: CVE-2026-139997
+    paths: ["yarn.lock"]
+    statement: react-router 6 open redirect; fixed only in 7.18.3+, which Backstage cannot run.
+    expired_at: 2027-03-12
+  - id: CVE-2026-53666
+    paths: ["yarn.lock"]
+    statement: react-router 6 client-side constructor execution; fixed only in 7.18.0+, which Backstage cannot run.
+    expired_at: 2027-03-12
+  - id: CVE-2026-53669
+    paths: ["yarn.lock"]
+    statement: react-router 6 open redirect via backslashes; fixed only in 7.18.0+, which Backstage cannot run.
+    expired_at: 2027-03-12

@@ -54,6 +54,8 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
           format: table
+          # Expiring, per-advisory exceptions (see the file for each reason).
+          trivyignores: .trivyignore.yaml
 
   checks:
     name: Typecheck, lint, test, build
