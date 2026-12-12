@@ -14,6 +14,29 @@ import { useWidgetSurface } from './useWidgetSurface';
 
 const ENVIRONMENTS = ['production', 'staging', 'development'];
 
+/** The tab's link bar: the real link, or the connect / unlinked message. */
+function LinkBar({
+  link,
+  needsConnect,
+}: {
+  link?: EntityLink;
+  needsConnect: boolean;
+}) {
+  if (link) return <LinkHeader link={link} />;
+  if (needsConnect) {
+    return (
+      <span data-testid="cs-link-bar">
+        Connect Checkstack to see this component&apos;s link
+      </span>
+    );
+  }
+  return (
+    <span data-testid="cs-link-bar">
+      This component is not linked to a Checkstack system
+    </span>
+  );
+}
+
 /** How a link's provenance reads in the header ("by annotation"). */
 const provenanceWord = ({ provenance }: { provenance: EntityLink['provenance'] }): string => {
   switch (provenance) {
@@ -90,15 +113,10 @@ export function EntityCheckstackTab() {
   return (
     <div className={styles.tab} data-testid="cs-entity-tab">
       <div className={styles.linkBar}>
-        {primaryLink ? (
-          <LinkHeader link={primaryLink} />
-        ) : surface.status === 'needs-connect' ? (
-          <span data-testid="cs-link-bar">
-            Connect Checkstack to see this component&apos;s link
-          </span>
-        ) : (
-          <span data-testid="cs-link-bar">This component is not linked to a Checkstack system</span>
-        )}
+        <LinkBar
+          link={primaryLink}
+          needsConnect={surface.status === 'needs-connect'}
+        />
         <span className={styles.linkBarSpacer} />
         <label>
           <span className={styles.homeRowMeta}>environment </span>
