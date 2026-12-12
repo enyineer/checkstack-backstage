@@ -91,6 +91,50 @@
   width: 100%;
   color: var(--cs-tone-fg, var(--bui-fg-info));
 }
+.chartFigure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-1);
+  margin: 0;
+  width: 100%;
+}
+.chartHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--bui-space-3);
+  font-size: var(--bui-font-size-2);
+  color: var(--bui-fg-secondary);
+}
+.chartCaption {
+  color: var(--bui-fg-primary);
+  font-weight: var(--bui-font-weight-bold);
+}
+.chartSeries {
+  flex: 1;
+  min-width: 0;
+}
+.chartLast {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.chartFrame {
+  position: relative;
+  padding-left: 3.5rem;
+}
+.chartTick {
+  position: absolute;
+  left: 0;
+  font-size: var(--bui-font-size-1);
+  color: var(--bui-fg-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.chartTick:first-of-type {
+  top: 0;
+}
+.chartTick:last-of-type {
+  bottom: 0;
+}
 .chartStroke {
   fill: none;
   stroke: currentColor;
@@ -174,6 +218,9 @@
   display: inline-flex;
   align-items: center;
   gap: var(--bui-space-1);
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
   padding: 0 var(--bui-space-2);
   height: 1.25rem;
   border-radius: var(--bui-radius-full);
@@ -224,6 +271,10 @@
 }
 
 /* ── Table ──────────────────────────────────────────────────────────────── */
+.tableWrap {
+  width: 100%;
+  overflow-x: auto;
+}
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -235,9 +286,11 @@
   color: var(--bui-fg-secondary);
   border-bottom: 1px solid var(--bui-border-1);
   padding: var(--bui-space-1) var(--bui-space-2);
+  white-space: nowrap;
 }
 .table td {
   color: var(--bui-fg-primary);
   border-bottom: 1px solid var(--bui-border-1);
   padding: var(--bui-space-1) var(--bui-space-2);
+  white-space: nowrap;
 }

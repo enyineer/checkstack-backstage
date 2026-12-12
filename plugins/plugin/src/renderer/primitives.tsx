@@ -179,45 +179,72 @@ export function Sparkline({
   );
 }
 
-/** A time-series line chart. */
+/** A time-series line chart with min/max, a last value and an accessible summary. */
 export function TimeSeries({
   points,
   tone,
+  label,
+  series,
+  unit,
   width = 320,
   height = 80,
 }: {
   points: ResolvedPoint[];
   tone?: WidgetTone;
+  label?: string;
+  series?: Array<{ key: string; label: string; tone?: WidgetTone }>;
+  unit?: string;
   width?: number;
   height?: number;
 }) {
   if (points.length === 0) {
     return <span className={styles.chartEmpty}>No data you can see</span>;
   }
-  const line = buildPolyline({
-    values: points.map(point => point.value),
-    width,
-    height,
-  });
+  const values = points.map(point => point.value);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const last = values[values.length - 1];
+  const withUnit = (value: number) => `${value}${unit ? ` ${unit}` : ''}`;
+  const summary = `${label ?? 'Time series'}: ${points.length} points, min ${withUnit(
+    min,
+  )}, max ${withUnit(max)}, last ${withUnit(last)}`;
+  const seriesNames = (series ?? []).map(entry => entry.label).join(', ');
+  const line = buildPolyline({ values, width, height });
   return (
-    <svg
-      className={styles.chart}
-      data-tone={tone ?? 'info'}
-      data-testid="cs-time-series"
-      viewBox={`0 0 ${width} ${height}`}
-      preserveAspectRatio="none"
-      role="img"
-      aria-label="time series"
-    >
-      <line
-        className={styles.chartAxis}
-        x1={0}
-        y1={height}
-        x2={width}
-        y2={height}
-      />
-      <polyline className={styles.chartStroke} points={line} />
-    </svg>
+    <figure className={styles.chartFigure} data-testid="cs-time-series">
+      <div className={styles.chartHead}>
+        <span className={styles.chartCaption}>{label ?? 'Time series'}</span>
+        {seriesNames ? (
+          <span className={styles.chartSeries}>{seriesNames}</span>
+        ) : null}
+        <span className={styles.chartLast}>last {withUnit(last)}</span>
+      </div>
+      <div className={styles.chartFrame}>
+        <span className={styles.chartTick} aria-hidden="true">
+          {withUnit(max)}
+        </span>
+        <span className={styles.chartTick} aria-hidden="true">
+          {withUnit(min)}
+        </span>
+        <svg
+          className={styles.chart}
+          data-tone={tone ?? 'info'}
+          viewBox={`0 0 ${width} ${height}`}
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={summary}
+        >
+          <line
+            className={styles.chartAxis}
+            x1={0}
+            y1={height}
+            x2={width}
+            y2={height}
+          />
+          <polyline className={styles.chartStroke} points={line} />
+        </svg>
+      </div>
+    </figure>
   );
 }
 
@@ -341,30 +368,32 @@ export function WidgetTable({
     return <span className={styles.chartEmpty}>No rows you can see</span>;
   }
   return (
-    <table className={styles.table} data-testid="cs-table">
-      <thead>
-        <tr>
-          {columns.map(column => (
-            <th key={column.key} style={{ textAlign: column.alignment ?? 'start' }}>
-              {column.label}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row, index) => (
-          <tr key={index}>
-            {columns.map(column => {
-              const cell = row[column.key];
-              return (
-                <td key={column.key} style={{ textAlign: column.alignment ?? 'start' }}>
-                  {renderCell({ value: cell })}
-                </td>
-              );
-            })}
+    <div className={styles.tableWrap}>
+      <table className={styles.table} data-testid="cs-table">
+        <thead>
+          <tr>
+            {columns.map(column => (
+              <th key={column.key} style={{ textAlign: column.alignment ?? 'start' }}>
+                {column.label}
+              </th>
+            ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((row, index) => (
+            <tr key={index}>
+              {columns.map(column => {
+                const cell = row[column.key];
+                return (
+                  <td key={column.key} style={{ textAlign: column.alignment ?? 'start' }}>
+                    {renderCell({ value: cell })}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

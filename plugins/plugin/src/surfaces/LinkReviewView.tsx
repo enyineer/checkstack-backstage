@@ -1,24 +1,27 @@
 import type {
-  EntityLink,
-  EntityLinkProvenance,
+  BackstageLinkProvenance,
+  EntityLinkClaim,
+  LinkReview,
+  SuggestedEntityLink,
 } from '@checkstack/backstage-plugin-common';
 import { Card, CardBody, CardHeader, Skeleton, Text } from '@backstage/ui';
-import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { useApi } from '@backstage/frontend-plugin-api';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { checkstackApiRef } from '../api/client';
 import styles from './surfaces.module.css';
-import { entityRefFrom } from './useEntityLinks';
 
-const TABS: Array<{ id: EntityLinkProvenance | 'all'; label: string }> = [
+type TabId = 'suggestion' | 'all' | 'annotation' | 'imported' | 'ignored';
+
+const TABS: Array<{ id: TabId; label: string }> = [
   { id: 'suggestion', label: 'Suggested' },
   { id: 'all', label: 'Linked' },
   { id: 'annotation', label: 'Claimed by annotation' },
   { id: 'imported', label: 'Importing' },
+  { id: 'ignored', label: 'Ignored' },
 ];
 
-const why = ({ provenance }: { provenance: EntityLinkProvenance }): string => {
+const why = ({ provenance }: { provenance: BackstageLinkProvenance }): string => {
   switch (provenance) {
     case 'annotation':
       return 'Linked by annotation';
@@ -31,75 +34,160 @@ const why = ({ provenance }: { provenance: EntityLinkProvenance }): string => {
   }
 };
 
+/** One review row, whether a claim or a suggestion. */
+interface Row {
+  key: string;
+  entityRef: string;
+  systemId: string;
+  systemName: string;
+  provenance: BackstageLinkProvenance;
+  location: string;
+  ignored: boolean;
+  /** The suggestion's own reason label, when it is a suggestion. */
+  reason?: SuggestedEntityLink['reason'];
+}
+
+const EMPTY: LinkReview = { claims: [], suggestions: [], ignored: [] };
+
 /**
  * The link review view (v5).
  *
- * Suggestions are never applied automatically: this view lists what Checkstack
- * resolved for the catalog, grouped by provenance, and only offers the
- * copyable import annotation. Applying a link needs edit rights on the system
- * in Checkstack, which is why the Link / Ignore actions are disabled here in the
- * preview (the write path is the Checkstack side).
+ * Suggestions are never applied automatically. The view lists what Checkstack
+ * resolved for the catalog, grouped by provenance, and offers the Link / Reject
+ * / Restore actions. Each action is a Checkstack procedure proxied AS the viewer,
+ * so it only succeeds when the viewer may manage the named system; the button
+ * reports a denied action instead of widening access.
  */
 export function LinkReviewView() {
   const api = useApi(checkstackApiRef);
-  const catalogApi = useApi(catalogApiRef);
-  const [links, setLinks] = useState<EntityLink[]>([]);
+  const [review, setReview] = useState<LinkReview>(EMPTY);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | undefined>();
-  const [tab, setTab] = useState<EntityLinkProvenance | 'all'>('suggestion');
+  const [busy, setBusy] = useState<string | undefined>();
+  const [tab, setTab] = useState<TabId>('suggestion');
   const [search, setSearch] = useState('');
 
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(undefined);
+    try {
+      setReview(await api.listLinkReview());
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : 'Checkstack is unreachable.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [api]);
+
   useEffect(() => {
-    let cancelled = false;
-    const run = async () => {
-      setLoading(true);
+    void load();
+  }, [load]);
+
+  const run = useCallback(
+    async ({ key, action }: { key: string; action: () => Promise<unknown> }) => {
+      setBusy(key);
       setError(undefined);
       try {
-        const { items } = await catalogApi.getEntities({ limit: 200 });
-        const entityRefs = items.map(entity =>
-          entityRefFrom({
-            kind: entity.kind,
-            namespace: entity.metadata.namespace,
-            name: entity.metadata.name,
-          }),
-        );
-        const resolved = entityRefs.length
-          ? await api.resolveEntityLinks({ entityRefs, environment: 'production' })
-          : [];
-        if (!cancelled) setLinks(resolved);
+        await action();
+        await load();
       } catch (caught) {
-        if (!cancelled) {
-          setError(caught instanceof Error ? caught.message : 'Checkstack is unreachable.');
-        }
+        setError(
+          caught instanceof Error
+            ? caught.message
+            : 'Checkstack is unreachable.',
+        );
       } finally {
-        if (!cancelled) setLoading(false);
+        setBusy(undefined);
       }
-    };
-    void run();
-    return () => {
-      cancelled = true;
-    };
-  }, [api, catalogApi]);
+    },
+    [load],
+  );
 
-  const counts = useMemo(() => {
-    const map = new Map<EntityLinkProvenance, number>();
-    for (const link of links) {
-      map.set(link.provenance, (map.get(link.provenance) ?? 0) + 1);
-    }
-    return map;
-  }, [links]);
+  const claimRows: Row[] = useMemo(
+    () =>
+      review.claims.map((claim: EntityLinkClaim) => ({
+        key: `${claim.entityRef}-${claim.systemId}`,
+        entityRef: claim.entityRef,
+        systemId: claim.systemId,
+        systemName: claim.systemName,
+        provenance: claim.provenance,
+        location: claim.location,
+        ignored: false,
+      })),
+    [review.claims],
+  );
+
+  const suggestionRows: Row[] = useMemo(
+    () =>
+      review.suggestions.map((suggestion: SuggestedEntityLink) => ({
+        key: `${suggestion.entityRef}-${suggestion.systemId}`,
+        entityRef: suggestion.entityRef,
+        systemId: suggestion.systemId,
+        systemName: suggestion.systemName,
+        provenance: 'suggestion',
+        location: '',
+        ignored: false,
+        reason: suggestion.reason,
+      })),
+    [review.suggestions],
+  );
+
+  const ignoredRows: Row[] = useMemo(
+    () =>
+      review.ignored.map((claim: EntityLinkClaim) => ({
+        key: `${claim.entityRef}-${claim.systemId}`,
+        entityRef: claim.entityRef,
+        systemId: claim.systemId,
+        systemName: claim.systemName,
+        provenance: claim.provenance,
+        location: claim.location,
+        ignored: true,
+      })),
+    [review.ignored],
+  );
+
+  const allRows = useMemo(
+    () => [...claimRows, ...suggestionRows],
+    [claimRows, suggestionRows],
+  );
+
+  const counts = useMemo(
+    () => ({
+      suggestion: suggestionRows.length,
+      all: allRows.length,
+      annotation: claimRows.filter(row => row.provenance === 'annotation').length,
+      imported: claimRows.filter(row => row.provenance === 'imported').length,
+      ignored: ignoredRows.length,
+    }),
+    [allRows, claimRows, ignoredRows, suggestionRows],
+  );
 
   const rows = useMemo(() => {
+    let base: Row[];
+    switch (tab) {
+      case 'ignored':
+        base = ignoredRows;
+        break;
+      case 'all':
+        base = allRows;
+        break;
+      case 'suggestion':
+        base = suggestionRows;
+        break;
+      default:
+        base = claimRows.filter(row => row.provenance === tab);
+        break;
+    }
     const needle = search.trim().toLowerCase();
-    return links.filter(link => {
-      const matchesTab = tab === 'all' || link.provenance === tab;
-      const matchesSearch =
-        needle === '' ||
-        link.entityRef.toLowerCase().includes(needle) ||
-        link.systemName.toLowerCase().includes(needle);
-      return matchesTab && matchesSearch;
-    });
-  }, [links, tab, search]);
+    if (needle === '') return base;
+    return base.filter(
+      row =>
+        row.entityRef.toLowerCase().includes(needle) ||
+        row.systemName.toLowerCase().includes(needle),
+    );
+  }, [tab, ignoredRows, allRows, suggestionRows, claimRows, search]);
 
   return (
     <Card data-testid="cs-link-review">
@@ -122,10 +210,6 @@ export function LinkReviewView() {
 
         <div className={styles.linksTabs} role="tablist">
           {TABS.map(entry => {
-            const count =
-              entry.id === 'all'
-                ? links.length
-                : counts.get(entry.id as EntityLinkProvenance) ?? 0;
             const active = tab === entry.id;
             return (
               <button
@@ -136,16 +220,20 @@ export function LinkReviewView() {
                 className={`${styles.linksTab} ${active ? styles.linksTabActive : ''}`}
                 onClick={() => setTab(entry.id)}
               >
-                {entry.label} {count}
+                {entry.label} {counts[entry.id]}
               </button>
             );
           })}
         </div>
 
         {loading ? <Skeleton height={120} rounded /> : null}
-        {error ? <Text className={styles.stateText}>{error}</Text> : null}
+        {error ? (
+          <Text className={styles.stateText} data-testid="cs-link-error">
+            {error}
+          </Text>
+        ) : null}
 
-        {!loading && !error ? (
+        {!loading ? (
           <table className={styles.linksTable}>
             <thead>
               <tr>
@@ -156,33 +244,85 @@ export function LinkReviewView() {
               </tr>
             </thead>
             <tbody>
-              {rows.map(link => (
-                <tr key={`${link.entityRef}-${link.systemId}`}>
-                  <td>{link.entityRef}</td>
-                  <td>{link.systemName}</td>
+              {rows.map(row => (
+                <tr key={row.key}>
+                  <td>{row.entityRef}</td>
+                  <td>{row.systemName}</td>
                   <td>
-                    <span className={styles.chip} data-tone={link.verified ? 'success' : 'neutral'}>
-                      {why({ provenance: link.provenance })}
+                    <span
+                      className={styles.chip}
+                      data-tone={row.provenance === 'suggestion' ? 'neutral' : 'success'}
+                    >
+                      {row.location || why({ provenance: row.provenance })}
                     </span>
                   </td>
-                  <td>
-                    <button
-                      type="button"
-                      disabled
-                      title="Linking needs edit rights on the system in Checkstack"
-                    >
-                      Link
-                    </button>
-                    <button type="button" disabled title="Ignoring is done in Checkstack">
-                      Ignore
-                    </button>
+                  <td className={styles.linksActions}>
+                    {row.provenance === 'suggestion' ? (
+                      <button
+                        type="button"
+                        disabled={busy === row.key}
+                        title="Link this component to the Checkstack system"
+                        onClick={() =>
+                          void run({
+                            key: row.key,
+                            action: () =>
+                              api.acceptSuggestedLink({
+                                entityRef: row.entityRef,
+                                systemId: row.systemId,
+                                location: `accepted in Backstage for ${row.entityRef}`,
+                              }),
+                          })
+                        }
+                      >
+                        Link
+                      </button>
+                    ) : null}
+                    {row.ignored ? (
+                      <button
+                        type="button"
+                        disabled={busy === row.key}
+                        title="Restore this rejected link"
+                        onClick={() =>
+                          void run({
+                            key: row.key,
+                            action: () =>
+                              api.restoreEntityLink({
+                                entityRef: row.entityRef,
+                                systemId: row.systemId,
+                              }),
+                          })
+                        }
+                      >
+                        Restore
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy === row.key}
+                        title="Reject this link (needs manage rights on the system)"
+                        onClick={() =>
+                          void run({
+                            key: row.key,
+                            action: () =>
+                              api.rejectEntityLink({
+                                entityRef: row.entityRef,
+                                systemId: row.systemId,
+                              }),
+                          })
+                        }
+                      >
+                        Reject
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
               {rows.length === 0 ? (
                 <tr>
                   <td colSpan={4}>
-                    <Text className={styles.stateText}>No matches you can see</Text>
+                    <Text className={styles.stateText}>
+                      No matches you can see
+                    </Text>
                   </td>
                 </tr>
               ) : null}
@@ -193,7 +333,7 @@ export function LinkReviewView() {
         <div className={styles.linksFooter}>
           <span>{rows.length} shown</span>
           <span>
-            Linking needs edit rights on the system in Checkstack, and every
+            Linking needs manage rights on the system in Checkstack, and every
             change is logged with who made it.
           </span>
         </div>

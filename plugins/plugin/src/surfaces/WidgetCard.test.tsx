@@ -47,7 +47,7 @@ describe('WidgetBody states', () => {
     expect(screen.getByTestId('cs-empty')).toHaveTextContent('No problems you can see');
   });
 
-  it('renders an error with the last freshness', () => {
+  it('renders an error with the last freshness in one time format', () => {
     render(
       <WidgetBody
         descriptor={descriptor}
@@ -56,10 +56,12 @@ describe('WidgetBody states', () => {
           message: 'Checkstack is unreachable.',
           staleFreshAt: envelope.freshAt,
         }}
+        now={Date.parse('2026-12-12T04:00:00.000Z')}
       />,
     );
     expect(screen.getByText('Checkstack is unreachable')).toBeInTheDocument();
-    expect(screen.getByText(/Showing the last data from/)).toBeInTheDocument();
+    // Relative, never a raw ISO timestamp (finding 2).
+    expect(screen.getByText(/Showing the last data 6 h ago/)).toBeInTheDocument();
   });
 
   it('renders the widget and the footer for a ready state', () => {

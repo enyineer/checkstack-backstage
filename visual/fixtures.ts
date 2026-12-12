@@ -1,6 +1,7 @@
 import type {
   ConnectionState,
   EntityLink,
+  LinkReview,
   SetupCheckResult,
   WidgetDataEnvelope,
   WidgetDescriptor,
@@ -151,15 +152,31 @@ export const entityWidgets: WidgetDescriptor[] = [
       root: {
         type: 'stack',
         children: [
-          { type: 'sparkline', data: { path: 'latency' }, tone: 'info' },
-          { type: 'timeSeries', data: { path: 'series' }, tone: 'info' },
+          {
+            type: 'timeSeries',
+            data: { path: 'series' },
+            tone: 'info',
+            series: [{ key: 'p95', label: 'p95 latency (ms)' }],
+          },
           { type: 'bar', data: { path: 'bySeverity' } },
           { type: 'heatStrip', data: { path: 'uptime' }, scale: ['success', 'warning', 'danger'] },
-          { type: 'divider', label: 'Legend' },
           { type: 'keyValue', items: [{ key: 'p95', value: { path: 'p95' }, tone: 'warning' }] },
-          { type: 'icon', name: 'chart' },
           { type: 'statusDot', tone: 'success', label: 'Within budget' },
           { type: 'badge', text: 'Live', tone: 'info' },
+        ],
+      },
+    },
+  }),
+  widget({
+    id: 'charts.sparkline',
+    title: 'Latency sparkline',
+    layout: {
+      version: 1,
+      root: {
+        type: 'stack',
+        children: [
+          { type: 'sparkline', data: { path: 'latency' }, tone: 'info' },
+          { type: 'divider' },
         ],
       },
     },
@@ -246,6 +263,13 @@ export const entityEnvelopes: Record<string, WidgetDataEnvelope> = {
       })),
       p95: '820 ms',
     },
+    freshAt: '2026-12-11T21:59:30.000Z',
+    openUrl: 'https://checkstack.example.com/systems/payments-api/latency',
+    truncated: false,
+  },
+  'charts.sparkline': {
+    widgetId: 'charts.sparkline',
+    data: { latency: [12, 18, 14, 22, 19, 31, 26, 24, 20, 17] },
     freshAt: '2026-12-11T21:59:30.000Z',
     openUrl: 'https://checkstack.example.com/systems/payments-api/latency',
     truncated: false,
@@ -426,6 +450,50 @@ export const links: EntityLink[] = [
   },
 ];
 
+/** The link review view's payload (v5): claims, suggestions and the ignore list. */
+export const linkReview: LinkReview = {
+  claims: [
+    {
+      entityRef: 'component:default/payments-api',
+      systemId: 'sys_payments',
+      systemName: 'Payments API',
+      provenance: 'annotation',
+      location:
+        'linked by annotation in url:https://github.com/acme/payments/catalog-info.yaml',
+      ignored: false,
+    },
+    {
+      entityRef: 'component:default/ledger',
+      systemId: 'sys_ledger',
+      systemName: 'Ledger',
+      provenance: 'imported',
+      location: 'imported from backstage:default/component/ledger',
+      ignored: false,
+    },
+  ],
+  suggestions: [
+    {
+      entityRef: 'component:default/search-indexer',
+      systemId: 'sys_search',
+      systemName: 'Search',
+      reason: 'similar-name',
+    },
+  ],
+  ignored: [
+    {
+      entityRef: 'component:default/legacy-billing',
+      systemId: 'sys_payments',
+      systemName: 'Payments API',
+      provenance: 'annotation',
+      location:
+        'linked by annotation in url:https://github.com/acme/legacy/catalog-info.yaml',
+      ignored: true,
+      ignoredBy: 'user:default/jane.doe',
+      ignoredAt: '2026-12-11T09:00:00.000Z',
+    },
+  ],
+};
+
 export const setupCheck: SetupCheckResult = {
   reachable: true,
   baseUrl: 'https://checkstack.example.com',
@@ -472,6 +540,25 @@ export const mockApi: CheckstackApi = {
   },
   async resolveEntityLinks() {
     return links;
+  },
+  async listLinkReview() {
+    return linkReview;
+  },
+  async acceptSuggestedLink(input) {
+    return {
+      entityRef: input.entityRef,
+      systemId: input.systemId,
+      systemName: 'Payments API',
+      provenance: 'annotation',
+      location: input.location,
+      ignored: false,
+    };
+  },
+  async rejectEntityLink() {
+    return { ignored: true };
+  },
+  async restoreEntityLink() {
+    return { restored: true };
   },
   async getSetupCheck() {
     return setupCheck;

@@ -327,6 +327,7 @@ export function WidgetRenderer({ layout, data, now }: WidgetRendererProps) {
                 value: resolvePath({ path: node.data.path, data }),
               })}
               tone={node.tone}
+              {...(node.series === undefined ? {} : { series: node.series })}
             />
           </div>
         );

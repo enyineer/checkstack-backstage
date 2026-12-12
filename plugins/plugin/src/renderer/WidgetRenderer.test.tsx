@@ -114,6 +114,10 @@ describe('WidgetRenderer', () => {
     expect(screen.getByTestId('cs-gauge')).toBeInTheDocument();
     expect(screen.getByTestId('cs-sparkline')).toBeInTheDocument();
     expect(screen.getByTestId('cs-time-series')).toBeInTheDocument();
+    // A chart carries min/max and an accessible text summary (finding 4).
+    expect(
+      screen.getByRole('img', { name: /min .*max .*last/ }),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('cs-bar-chart')).toBeInTheDocument();
     expect(screen.getByTestId('cs-heat-strip')).toBeInTheDocument();
     expect(screen.getByTestId('cs-divider')).toHaveTextContent('More');

@@ -1,21 +1,30 @@
 import type {
+  AcceptSuggestedLinkInput,
   ConnectStartResult,
   ConnectionState,
   DisconnectResult,
   EntityLink,
+  EntityLinkClaim,
+  LinkReview,
   ListWidgetsInput,
+  RejectEntityLinkInput,
   ResolveEntityLinksInput,
   ResolveWidgetDataInput,
+  RestoreEntityLinkInput,
   SetupCheckResult,
   WidgetDataEnvelope,
   WidgetDescriptor,
 } from '@checkstack/backstage-plugin-common';
 import {
+  acceptSuggestedLinkOutputSchema,
   connectStartResultSchema,
   connectionStateSchema,
   disconnectResultSchema,
+  linkReviewSchema,
   listWidgetsOutputSchema,
+  rejectEntityLinkOutputSchema,
   resolveEntityLinksOutputSchema,
+  restoreEntityLinkOutputSchema,
   setupCheckResultSchema,
   widgetDataEnvelopeSchema,
 } from '@checkstack/backstage-plugin-common';
@@ -43,6 +52,12 @@ export interface CheckstackApi {
   listWidgets(input: ListWidgetsInput): Promise<WidgetDescriptor[]>;
   resolveWidgetData(input: ResolveWidgetDataInput): Promise<WidgetDataEnvelope>;
   resolveEntityLinks(input: ResolveEntityLinksInput): Promise<EntityLink[]>;
+  listLinkReview(): Promise<LinkReview>;
+  acceptSuggestedLink(input: AcceptSuggestedLinkInput): Promise<EntityLinkClaim>;
+  rejectEntityLink(input: RejectEntityLinkInput): Promise<{ ignored: boolean }>;
+  restoreEntityLink(
+    input: RestoreEntityLinkInput,
+  ): Promise<{ restored: boolean }>;
   getSetupCheck(): Promise<SetupCheckResult>;
   getConnection(): Promise<ConnectionState>;
   startConnect(): Promise<ConnectStartResult>;
@@ -150,6 +165,47 @@ class CheckstackApiClient implements CheckstackApi {
       method: 'POST',
       body: input,
       schema: resolveEntityLinksOutputSchema,
+    });
+  }
+
+  async listLinkReview(): Promise<LinkReview> {
+    return this.request({
+      path: '/links/review',
+      method: 'GET',
+      schema: linkReviewSchema,
+    });
+  }
+
+  async acceptSuggestedLink(
+    input: AcceptSuggestedLinkInput,
+  ): Promise<EntityLinkClaim> {
+    return this.request({
+      path: '/links/accept',
+      method: 'POST',
+      body: input,
+      schema: acceptSuggestedLinkOutputSchema,
+    });
+  }
+
+  async rejectEntityLink(
+    input: RejectEntityLinkInput,
+  ): Promise<{ ignored: boolean }> {
+    return this.request({
+      path: '/links/reject',
+      method: 'POST',
+      body: input,
+      schema: rejectEntityLinkOutputSchema,
+    });
+  }
+
+  async restoreEntityLink(
+    input: RestoreEntityLinkInput,
+  ): Promise<{ restored: boolean }> {
+    return this.request({
+      path: '/links/restore',
+      method: 'POST',
+      body: input,
+      schema: restoreEntityLinkOutputSchema,
     });
   }
 

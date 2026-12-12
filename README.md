@@ -22,17 +22,19 @@ Add the plugin and the backend plugin, and set one config key. Feature discovery
 picks both up automatically.
 
 ```bash
-yarn --cwd packages/app add @checkstack/backstage-plugin
-yarn --cwd packages/backend add @checkstack/backstage-plugin-backend
-yarn --cwd packages/backend add @checkstack/backstage-plugin-catalog-backend-module
+yarn workspace app add @checkstack/backstage-plugin
+yarn workspace backend add @checkstack/backstage-plugin-backend
+yarn workspace backend add @checkstack/backstage-plugin-catalog-backend-module
 ```
 
 ```yaml
 # app-config.yaml
 checkstack:
   baseUrl: https://checkstack.example.com
-  # Encrypts the per-user Checkstack tokens at rest (AES-256-GCM). Required.
-  tokenEncryptionSecret: ${CHECKSTACK_TOKEN_SECRET}
+  # Optional. Encrypts the per-user Checkstack tokens at rest (AES-256-GCM).
+  # When unset, the plugin derives a plugin-scoped key from the backend's own
+  # signing secret (backend.auth.keys[0].secret), so setup stays baseUrl-only.
+  # tokenEncryptionSecret: ${CHECKSTACK_TOKEN_SECRET}
   # Optional: the pre-registered static client, used when DCR is off.
   # clientId: checkstack-backstage
   # clientSecret: ${CHECKSTACK_CLIENT_SECRET}
@@ -80,14 +82,18 @@ SHOTS_DIR=/some/dir yarn visual:shots
   token encrypted in Backstage's shared database, keyed by
   `(userEntityRef, baseUrl, clientId)`, with a single-use OAuth `state` and a
   per-user refresh lease so N pods behave as one store.
+- **The transport is Checkstack's oRPC RPC wire protocol.** Every Checkstack
+  procedure is called with the request body `{ json: input }` and read back from
+  `{ json: output }` (`orpc-transport.ts`). The embed reads and the linking
+  procedures share this one transport.
+- **Home widgets resolve against the viewer's own entity ref.** A `home` widget
+  is not entity-scoped, but the frozen `resolveWidgetData` contract requires an
+  entity ref, so the host passes the viewer's own Backstage user entity ref. The
+  Checkstack provider maps it to the systems that user may read, so a home widget
+  can only ever show the viewer's own systems.
 
 ## Known preview limitations
 
-- The link review view shows Link / Ignore as disabled buttons: applying or
-  rejecting a link happens on the Checkstack side (it needs edit rights on the
-  system there), so this preview only offers the copyable import annotation.
-- Home widgets are not entity-scoped, but the frozen `resolveWidgetData`
-  contract requires an entity ref, so they resolve against the viewer's own
-  entity ref.
-- The embed transport is `POST /api/embed/v1/<procedure>` with a JSON body; it
-  lives in one place (`embed-proxy.ts`) so a transport change is a one-line edit.
+- The link review view wires Link / Reject / Restore to the Checkstack linking
+  procedures AS the viewer. A viewer without manage rights on the named system
+  gets a denied action, never a widened one.

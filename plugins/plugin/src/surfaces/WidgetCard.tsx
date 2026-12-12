@@ -3,6 +3,7 @@ import { Alert, Card, CardBody, CardHeader, Skeleton, Text } from '@backstage/ui
 import type { ReactNode } from 'react';
 
 import { WidgetRenderer } from '../renderer/WidgetRenderer';
+import { formatRelativeTime } from '../renderer/resolve';
 import type { WidgetViewState } from '../renderer/state';
 import styles from './surfaces.module.css';
 
@@ -54,7 +55,10 @@ export function WidgetBody({
           title={state.template?.title ?? 'Checkstack is unreachable'}
           description={
             state.staleFreshAt
-              ? `${state.message} Showing the last data from ${state.staleFreshAt}.`
+              ? `${state.message} Showing the last data ${formatRelativeTime({
+                  value: state.staleFreshAt,
+                  now: now ?? Date.now(),
+                }) ?? state.staleFreshAt}.`
               : state.message
           }
           customActions={
