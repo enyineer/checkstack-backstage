@@ -37,6 +37,7 @@ export interface ResolvedCell {
 export interface ResolvedListItem {
   title: string;
   subtitle?: string;
+  badge?: string;
   tone?: WidgetTone;
   href?: string;
 }
@@ -400,8 +401,12 @@ export function normalizeListItems({ value }: { value: unknown }): ResolvedListI
       const tone = typeof record.tone === 'string' ? (record.tone as WidgetTone) : undefined;
       const subtitle =
         record.subtitle === undefined ? undefined : String(record.subtitle);
+      const badge =
+        typeof record.badge === 'string' && record.badge !== ''
+          ? record.badge
+          : undefined;
       const href = typeof record.href === 'string' ? record.href : undefined;
-      items.push({ title: String(title), subtitle, tone, href });
+      items.push({ title: String(title), subtitle, badge, tone, href });
     }
   }
   return items;

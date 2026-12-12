@@ -333,7 +333,11 @@ export function WidgetList({ items }: { items: ResolvedListItem[] }) {
     <ul className={styles.list} data-testid="cs-list">
       {items.map((item, index) => (
         <li className={styles.listRow} key={`${item.title}-${index}`} data-tone={item.tone}>
-          <span className={styles.listDot} aria-hidden="true" />
+          {item.badge ? (
+            <ToneBadge text={item.badge} tone={item.tone} />
+          ) : (
+            <span className={styles.listDot} aria-hidden="true" />
+          )}
           <span className={styles.listBody}>
             <span className={styles.listTitle}>{item.title}</span>
             {item.subtitle ? (

@@ -160,6 +160,31 @@ describe('normalisers', () => {
     expect(toArray({ value: [1] })).toEqual([1]);
     expect(toArray({ value: 1 })).toEqual([]);
   });
+
+  it('reads a non-empty list item badge, ignoring an empty one', () => {
+    expect(
+      normalizeListItems({
+        value: [
+          {
+            title: 'Checkout flow',
+            badge: 'Down',
+            subtitle: 'HTTP 500',
+            tone: 'danger',
+          },
+        ],
+      }),
+    ).toEqual([
+      {
+        title: 'Checkout flow',
+        badge: 'Down',
+        subtitle: 'HTTP 500',
+        tone: 'danger',
+      },
+    ]);
+    expect(normalizeListItems({ value: [{ title: 'Search', badge: '' }] })).toEqual([
+      { title: 'Search' },
+    ]);
+  });
 });
 
 describe('empty detection', () => {

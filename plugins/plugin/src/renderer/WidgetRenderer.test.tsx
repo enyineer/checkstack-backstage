@@ -1,5 +1,5 @@
 import type { WidgetLayout } from '@checkstack/backstage-plugin-common';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 
 import { WidgetRenderer } from './WidgetRenderer';
 
@@ -187,5 +187,33 @@ describe('WidgetRenderer', () => {
       />,
     );
     expect(screen.getByTestId('cs-icon')).toBeInTheDocument();
+  });
+
+  it('renders a list item badge as a toned badge in place of the dot', () => {
+    const { container } = render(
+      <WidgetRenderer
+        layout={{ version: 1, root: { type: 'list', items: { path: 'items' } } }}
+        data={{
+          items: [
+            {
+              title: 'Checkout flow',
+              badge: 'Down',
+              subtitle: 'HTTP 500',
+              tone: 'danger',
+            },
+            { title: 'Search', subtitle: 'ok' },
+          ],
+        }}
+      />,
+    );
+    const list = screen.getByTestId('cs-list');
+    const badge = within(list).getByTestId('cs-badge');
+    expect(badge).toHaveTextContent('Down');
+    expect(badge).toHaveAttribute('data-tone', 'danger');
+    // The badged row drops the dot; the row without a badge keeps it.
+    const rows = list.querySelectorAll('li');
+    expect(rows[0].querySelector('[class*="listDot"]')).toBeNull();
+    expect(rows[1].querySelector('[class*="listDot"]')).not.toBeNull();
+    expect(container.innerHTML).not.toMatch(/color:\s*(#|rgb|hsl)/i);
   });
 });
