@@ -147,6 +147,27 @@ describe('CheckstackTokenStore', () => {
     expect(await storeA.consumeState({ state: 'unknown' })).toBeUndefined();
   });
 
+  it('lets exactly one of two concurrent consumers win a state', async () => {
+    await storeA.createState({
+      state: 'state-race',
+      payload: {
+        userEntityRef: 'user:default/jane',
+        baseUrl: 'https://checkstack.example.com',
+        codeVerifier: 'verifier',
+        redirectUri: 'https://backstage.example.com/cb',
+      },
+    });
+
+    const [a, b] = await Promise.all([
+      storeA.consumeState({ state: 'state-race' }),
+      storeB.consumeState({ state: 'state-race' }),
+    ]);
+    expect([a, b].filter(Boolean)).toHaveLength(1);
+    // The state is gone for good: a replayed call on either instance is empty.
+    expect(await storeA.consumeState({ state: 'state-race' })).toBeUndefined();
+    expect(await storeB.consumeState({ state: 'state-race' })).toBeUndefined();
+  });
+
   it('serialises a refresh across instances with a lease', async () => {
     const lockKey = 'user:default/jane|https://checkstack.example.com|cid';
     const acquiredByA = await storeA.acquireRefreshLock({
@@ -181,6 +202,16 @@ describe('CheckstackTokenStore', () => {
       ttlMs: 10_000,
     });
     expect(acquiredByB).toBe(true);
+  });
+
+  it('lets exactly one of two concurrent acquirers win the lease', async () => {
+    const lockKey = 'concurrent';
+    const [a, b] = await Promise.all([
+      storeA.acquireRefreshLock({ lockKey, owner: 'a', ttlMs: 10_000 }),
+      storeB.acquireRefreshLock({ lockKey, owner: 'b', ttlMs: 10_000 }),
+    ]);
+    // Neither throws, and the lease is single-writer: exactly one wins.
+    expect([a, b].filter(Boolean)).toHaveLength(1);
   });
 
   it('does not release a lease owned by another instance', async () => {

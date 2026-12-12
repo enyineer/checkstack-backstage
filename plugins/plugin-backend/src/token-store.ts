@@ -232,12 +232,16 @@ export class CheckstackTokenStore {
    * `undefined`, so a replayed callback cannot mint a second token.
    */
   async consumeState({ state }: { state: string }): Promise<StoredState | undefined> {
-    const row = await this.knex(STATE_TABLE).where({ state }).first();
-    if (!row || row.consumed_at !== null) return undefined;
-    await this.knex(STATE_TABLE)
+    // A single atomic UPDATE ... WHERE consumed_at IS NULL RETURNING: under READ
+    // COMMITTED two pods racing the same callback both match zero-or-one row, so
+    // exactly one observes the returned row and mints a token.
+    const rows = await this.knex<Record<string, unknown>>(STATE_TABLE)
       .where({ state })
       .whereNull('consumed_at')
-      .update({ consumed_at: new Date(this.now()) });
+      .update({ consumed_at: new Date(this.now()) })
+      .returning(['user_entity_ref', 'base_url', 'code_verifier', 'redirect_uri']);
+    if (rows.length === 0) return undefined;
+    const row = rows[0];
     return {
       userEntityRef: String(row.user_entity_ref),
       baseUrl: String(row.base_url),
@@ -261,24 +265,17 @@ export class CheckstackTokenStore {
     ttlMs: number;
   }): Promise<boolean> {
     const now = this.now();
-    return this.knex.transaction(async trx => {
-      const existing = await trx(LOCK_TABLE).where({ lock_key: lockKey }).first();
-      if (existing && Number(existing.locked_until) > now) {
-        return false;
-      }
-      if (existing) {
-        await trx(LOCK_TABLE)
-          .where({ lock_key: lockKey })
-          .update({ owner, locked_until: now + ttlMs });
-      } else {
-        await trx(LOCK_TABLE).insert({
-          lock_key: lockKey,
-          owner,
-          locked_until: now + ttlMs,
-        });
-      }
-      return true;
-    });
+    // A single atomic upsert whose WHERE guards the DO UPDATE: two pods under
+    // READ COMMITTED cannot both win, because only the pod that actually inserts
+    // or takes over a stale lease gets a row back. A held lease updates nothing
+    // and returns no row, so "no row" means "not acquired" (never an error).
+    const rows = await this.knex(LOCK_TABLE)
+      .insert({ lock_key: lockKey, owner, locked_until: now + ttlMs })
+      .onConflict('lock_key')
+      .merge({ owner, locked_until: now + ttlMs })
+      .where('locked_until', '<=', now)
+      .returning('lock_key');
+    return rows.length > 0;
   }
 
   async releaseRefreshLock({
