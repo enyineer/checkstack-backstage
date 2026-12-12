@@ -2,7 +2,11 @@
   "name": "checkstack-backstage",
   "version": "0.1.0",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "Elastic-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/enyineer/checkstack-backstage.git"
+  },
   "engines": {
     "node": "^24.15.0 || ^26.13.0"
   },

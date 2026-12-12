@@ -2,7 +2,12 @@
   "name": "@checkstack/backstage-plugin-catalog-backend-module",
   "version": "0.1.0",
   "description": "Checkstack catalog backend module for Backstage: a catalog processor that reads the checkstack.dev/system-id and checkstack.dev/import annotations and makes no external calls.",
-  "license": "UNLICENSED",
+  "license": "Elastic-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/enyineer/checkstack-backstage.git",
+    "directory": "plugins/catalog-backend-module"
+  },
   "backstage": {
     "role": "backend-plugin-module"
   },

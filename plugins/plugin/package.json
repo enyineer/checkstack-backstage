@@ -2,7 +2,12 @@
   "name": "@checkstack/backstage-plugin",
   "version": "0.1.0",
   "description": "Checkstack frontend plugin for Backstage (New Frontend System): the entity tab, the status card, home page widgets, the setup checker, the Connect Checkstack flow, the link review view and the BUI-only widget renderer.",
-  "license": "UNLICENSED",
+  "license": "Elastic-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/enyineer/checkstack-backstage.git",
+    "directory": "plugins/plugin"
+  },
   "backstage": {
     "role": "frontend-plugin"
   },

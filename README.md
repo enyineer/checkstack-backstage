@@ -1,6 +1,6 @@
 # checkstack-backstage
 
-The Checkstack plugin for Backstage. It shows Checkstack health, problems,
+The [Checkstack](https://github.com/enyineer/checkstack) plugin for Backstage. It shows Checkstack health, problems,
 incidents, maintenance and SLOs inside Backstage, AS the signed-in viewer: the
 viewer's Checkstack account decides what they see, and a viewer without access
 sees nothing rather than an empty widget.
@@ -105,3 +105,13 @@ SHOTS_DIR=/some/dir yarn visual:shots
 - The link review view wires Link / Reject / Restore to the Checkstack linking
   procedures AS the viewer. A viewer without manage rights on the named system
   gets a denied action, never a widened one.
+
+## Related
+
+- [Checkstack](https://github.com/enyineer/checkstack): the monitoring platform
+  this plugin talks to. Its docs describe the Backstage side (linking, catalog
+  import, team sync and identity mapping) under Integrations.
+
+## License
+
+[Elastic License 2.0](LICENSE.md), the same as Checkstack.

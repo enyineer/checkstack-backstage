@@ -2,7 +2,12 @@
   "name": "@checkstack/backstage-plugin-backend",
   "version": "0.1.0",
   "description": "Checkstack backend plugin for Backstage (new backend system): DCR confidential-client registration with a static fallback, a per-user encrypted token store in the shared database, an as-the-viewer embed proxy and a setup-check endpoint.",
-  "license": "UNLICENSED",
+  "license": "Elastic-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/enyineer/checkstack-backstage.git",
+    "directory": "plugins/plugin-backend"
+  },
   "backstage": {
     "role": "backend-plugin"
   },
