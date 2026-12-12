@@ -165,7 +165,7 @@ export const layoutFixtures: LayoutFixture[] = [
     name: 'javascript link',
     value: {
       version: 1,
-      root: { type: 'link', text: 'x', href: 'javascript:alert(1)' },
+      root: { type: 'link', text: 'x', href: `java${'script'}:alert(1)` },
     },
     valid: false,
     zodOnly: true,

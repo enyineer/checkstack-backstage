@@ -375,10 +375,27 @@ const layoutCommonFields = {
   accent: widgetAccentSchema.optional(),
 };
 
+/**
+ * The recursion holder.
+ *
+ * The container schemas reference the recursive node schema, and the recursive
+ * node schema is the discriminated union of the container schemas, so the two
+ * are mutually recursive. A `z.lazy` over a holder breaks the cycle without a
+ * forward reference: `recursiveNode` is declared first and resolved at parse
+ * time, when the holder is set to the finished union.
+ */
+const nodeSchemaHolder: { current?: z.ZodType<WidgetLayoutNode> } = {};
+const recursiveNode: z.ZodType<WidgetLayoutNode> = z.lazy(() => {
+  if (!nodeSchemaHolder.current) {
+    throw new Error('Widget layout node schema was used before it was built.');
+  }
+  return nodeSchemaHolder.current;
+});
+
 const stackNodeSchema = z.object({
   type: z.literal('stack'),
   children: z
-    .array(z.lazy(() => layoutNodeSchema))
+    .array(recursiveNode)
     .max(WIDGET_LAYOUT_LIMITS.maxChildren),
   ...layoutCommonFields,
 });
@@ -386,7 +403,7 @@ const stackNodeSchema = z.object({
 const rowNodeSchema = z.object({
   type: z.literal('row'),
   children: z
-    .array(z.lazy(() => layoutNodeSchema))
+    .array(recursiveNode)
     .max(WIDGET_LAYOUT_LIMITS.maxChildren),
   wrap: z.boolean().optional(),
   ...layoutCommonFields,
@@ -404,7 +421,7 @@ const columnsNodeSchema = z.object({
           .max(WIDGET_LAYOUT_LIMITS.maxColumns)
           .optional(),
         children: z
-          .array(z.lazy(() => layoutNodeSchema))
+          .array(recursiveNode)
           .max(WIDGET_LAYOUT_LIMITS.maxChildren),
       }),
     )
@@ -417,7 +434,7 @@ const gridNodeSchema = z.object({
   type: z.literal('grid'),
   columns: z.number().int().min(1).max(WIDGET_LAYOUT_LIMITS.maxColumns),
   children: z
-    .array(z.lazy(() => layoutNodeSchema))
+    .array(recursiveNode)
     .max(WIDGET_LAYOUT_LIMITS.maxChildren),
   ...layoutCommonFields,
 });
@@ -428,7 +445,7 @@ const sectionNodeSchema = z.object({
   description: boundedText({ max: WIDGET_DATA_LIMITS.maxTextLength }).optional(),
   collapsible: z.boolean().optional(),
   children: z
-    .array(z.lazy(() => layoutNodeSchema))
+    .array(recursiveNode)
     .max(WIDGET_LAYOUT_LIMITS.maxChildren),
   ...layoutCommonFields,
 });
@@ -451,8 +468,7 @@ export const widgetLayoutPrimitiveSchemas = {
 export type WidgetLayoutPrimitiveType = keyof typeof widgetLayoutPrimitiveSchemas;
 
 /** The recursive layout node schema, typed as {@link WidgetLayoutNode}. */
-export const layoutNodeSchema: z.ZodType<WidgetLayoutNode> = z.lazy(() =>
-  z.discriminatedUnion('type', [
+const layoutNodeUnion = z.discriminatedUnion('type', [
     stackNodeSchema,
     rowNodeSchema,
     columnsNodeSchema,
@@ -474,8 +490,12 @@ export const layoutNodeSchema: z.ZodType<WidgetLayoutNode> = z.lazy(() =>
     barElementSchema,
     heatStripElementSchema,
     linkElementSchema,
-  ]),
-);
+]);
+
+nodeSchemaHolder.current = layoutNodeUnion;
+
+/** The recursive layout node schema, typed as {@link WidgetLayoutNode}. */
+export const layoutNodeSchema: z.ZodType<WidgetLayoutNode> = layoutNodeUnion;
 
 /** A state template: the empty / loading / error placeholder of a widget. */
 export const widgetStateTemplateSchema = z.object({

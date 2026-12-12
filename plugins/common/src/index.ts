@@ -8,7 +8,9 @@
 
 export {
   CHECKSTACK_WIDGET_LAYOUT_SCHEMA_RELATIVE_PATH,
+  EMBED_SCHEMA_BASE_PATH,
   WIDGET_LAYOUT_SCHEMA_HASH_RELATIVE_PATH,
+  WIDGET_LAYOUT_SCHEMA_PATH,
   WIDGET_LAYOUT_SCHEMA_RELATIVE_PATH,
   WIDGET_LAYOUT_SCHEMA_SHA256,
   WIDGET_LAYOUT_SCHEMA_VERSION,
@@ -161,3 +163,20 @@ export {
   BACKSTAGE_OAUTH_TOKEN_PATH,
   BACKSTAGE_STATIC_CLIENT_CONFIG,
 } from './oauth';
+export {
+  HOST_API_BASE_PATH,
+  connectStartResultSchema,
+  connectionMethodSchema,
+  connectionStateSchema,
+  disconnectResultSchema,
+  setupCheckItemSchema,
+  setupCheckResultSchema,
+  setupRegistrationSchema,
+  type ConnectStartResult,
+  type ConnectionMethod,
+  type ConnectionState,
+  type DisconnectResult,
+  type SetupCheckItem,
+  type SetupCheckResult,
+  type SetupRegistration,
+} from './host-api';

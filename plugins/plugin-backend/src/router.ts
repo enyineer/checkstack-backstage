@@ -1,0 +1,380 @@
+import {
+  listWidgetsInputSchema,
+  resolveEntityLinksInputSchema,
+  resolveWidgetDataInputSchema,
+} from '@checkstack/backstage-plugin-common';
+import type {
+  HttpAuthService,
+  LoggerService,
+} from '@backstage/backend-plugin-api';
+import { Router } from 'express';
+import type { Request, Response } from 'express';
+
+import type { CheckstackConfig } from './config';
+import { redirectUriFor } from './dcr';
+import { EmbedDeniedError, EmbedProxy, EmbedUnauthorizedError } from './embed-proxy';
+import {
+  buildAuthorizationUrl,
+  createPkcePair,
+  createState,
+  exchangeCode,
+  refreshAccessToken,
+  revokeToken,
+} from './oauth';
+import { buildSetupCheck } from './setup-check';
+import type { CheckstackTokenStore, StoredClient } from './token-store';
+
+/**
+ * The HTTP routes of the Checkstack backend plugin.
+ *
+ * Every route that touches Checkstack reads AS the signed-in viewer: the backend
+ * resolves the viewer's stored token, refreshes it single-flight when needed and
+ * proxies the call. Tokens are never returned to the frontend. The `state` of
+ * the OAuth flow is a single-use row in the shared database, so a callback that
+ * lands on any pod completes the same flow.
+ */
+
+export interface RouterOptions {
+  config: CheckstackConfig;
+  tokenStore: CheckstackTokenStore;
+  embedProxy: EmbedProxy;
+  fetchImpl: typeof fetch;
+  logger: LoggerService;
+  httpAuth: HttpAuthService;
+  /** The registered (or static) client, resolved once at startup. */
+  registration?: {
+    method: 'dynamic_client_registration' | 'static';
+    clientId: string;
+  };
+}
+
+const POPUP_CLOSE_HTML = `<!doctype html><html><head><meta charset="utf-8"><title>Checkstack</title></head>
+<body style="font-family: system-ui, sans-serif; padding: 2rem;">
+<p>Connected to Checkstack. You can close this window.</p>
+<script>
+  try { if (window.opener) { window.opener.location.reload(); } } catch (e) {}
+  window.close();
+</script>
+</body></html>`;
+
+export function createRouter(options: RouterOptions): Router {
+  const {
+    config,
+    tokenStore,
+    embedProxy,
+    fetchImpl,
+    logger,
+    httpAuth,
+    registration,
+  } = options;
+  const router = Router();
+  const redirectUri = redirectUriFor({
+    backendBaseUrl: config.backendBaseUrl,
+    redirectPath: '/api/checkstack/oauth/callback',
+  });
+
+  const userEntityRefOf = async (req: Request): Promise<string | undefined> => {
+    const credentials = await httpAuth.credentials(req, { allow: ['user'] });
+    const principal = credentials.principal;
+    return principal.type === 'user' ? principal.userEntityRef : undefined;
+  };
+
+  const resolveClient = async (): Promise<StoredClient | undefined> => {
+    const stored = await tokenStore.getClient({ baseUrl: config.baseUrl });
+    if (stored) return stored;
+    if (config.clientId && config.clientSecret) {
+      const client: StoredClient = {
+        clientId: config.clientId,
+        clientSecret: config.clientSecret,
+        method: 'static',
+      };
+      await tokenStore.saveClient({ baseUrl: config.baseUrl, client });
+      return client;
+    }
+    return undefined;
+  };
+
+  const connectionStateOf = async (userEntityRef: string) => {
+    const client = await resolveClient();
+    const tokens = client
+      ? await tokenStore.getTokens({
+          userEntityRef,
+          baseUrl: config.baseUrl,
+          clientId: client.clientId,
+        })
+      : undefined;
+    return { client, tokens };
+  };
+
+  /**
+   * Run `fn` with a valid access token for the viewer, refreshing it
+   * single-flight when it is expired or about to expire.
+   */
+  const withAccessToken = async <T>(
+    userEntityRef: string,
+    fn: (accessToken: string) => Promise<T>,
+  ): Promise<T> => {
+    const client = await resolveClient();
+    if (!client) throw new EmbedUnauthorizedError();
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const tokens = await tokenStore.getTokens({
+        userEntityRef,
+        baseUrl: config.baseUrl,
+        clientId: client.clientId,
+      });
+      if (!tokens) throw new EmbedUnauthorizedError();
+      const fresh =
+        tokens.accessToken !== undefined &&
+        tokens.accessTokenExpiresAt !== undefined &&
+        tokens.accessTokenExpiresAt > Date.now() + 30_000;
+      if (fresh && tokens.accessToken) {
+        return fn(tokens.accessToken);
+      }
+      const lockKey = `${userEntityRef}|${config.baseUrl}|${client.clientId}`;
+      const owner = `${process.pid}-${Date.now()}`;
+      const acquired = await tokenStore.acquireRefreshLock({
+        lockKey,
+        owner,
+        ttlMs: 15_000,
+      });
+      if (!acquired) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+        continue;
+      }
+      try {
+        const refreshed = await refreshAccessToken({
+          fetchImpl,
+          baseUrl: config.baseUrl,
+          clientId: client.clientId,
+          clientSecret: client.clientSecret,
+          refreshToken: tokens.refreshToken,
+        });
+        await tokenStore.saveTokens({
+          tokens: {
+            userEntityRef,
+            baseUrl: config.baseUrl,
+            clientId: client.clientId,
+            refreshToken: refreshed.refreshToken ?? tokens.refreshToken,
+            accessToken: refreshed.accessToken,
+            accessTokenExpiresAt: refreshed.expiresInSeconds
+              ? Date.now() + refreshed.expiresInSeconds * 1000
+              : undefined,
+            scopes: refreshed.scopes,
+            identity: refreshed.identity ?? tokens.identity,
+          },
+        });
+        return fn(refreshed.accessToken);
+      } finally {
+        await tokenStore.releaseRefreshLock({ lockKey, owner });
+      }
+    }
+    throw new EmbedUnauthorizedError();
+  };
+
+  const handleEmbed = async <T>(
+    req: Request,
+    res: Response,
+    run: (accessToken: string) => Promise<T>,
+  ): Promise<void> => {
+    const userEntityRef = await userEntityRefOf(req);
+    if (!userEntityRef) {
+      res.status(401).json({ error: 'user credentials required' });
+      return;
+    }
+    try {
+      const result = await withAccessToken(userEntityRef, run);
+      res.json(result);
+    } catch (error) {
+      if (error instanceof EmbedUnauthorizedError) {
+        res.status(401).json({ error: error.message });
+        return;
+      }
+      if (error instanceof EmbedDeniedError) {
+        res.status(403).json({ error: error.message });
+        return;
+      }
+      logger.error(`Checkstack embed proxy failed: ${String(error)}`);
+      res.status(502).json({ error: 'Checkstack is unreachable.' });
+    }
+  };
+
+  router.get('/connection', async (req, res) => {
+    const userEntityRef = await userEntityRefOf(req);
+    if (!userEntityRef) {
+      res.status(401).json({ error: 'user credentials required' });
+      return;
+    }
+    const { tokens } = await connectionStateOf(userEntityRef);
+    if (!tokens) {
+      res.json({ connected: false, userRef: userEntityRef });
+      return;
+    }
+    res.json({
+      connected: true,
+      userRef: userEntityRef,
+      method: 'connect',
+      notificationsEnabled: true,
+      checkstackUser: {
+        id: tokens.identity?.sub ?? userEntityRef,
+        name: tokens.identity?.name ?? tokens.identity?.sub ?? userEntityRef,
+        email: tokens.identity?.email,
+      },
+    });
+  });
+
+  router.post('/connect/start', async (req, res) => {
+    const userEntityRef = await userEntityRefOf(req);
+    if (!userEntityRef) {
+      res.status(401).json({ error: 'user credentials required' });
+      return;
+    }
+    const client = await resolveClient();
+    if (!client) {
+      res.status(409).json({
+        error:
+          'Checkstack client is not registered yet. Enable DCR or set checkstack.clientId and checkstack.clientSecret.',
+      });
+      return;
+    }
+    const { verifier, challenge } = createPkcePair();
+    const state = createState();
+    await tokenStore.createState({
+      state,
+      payload: {
+        userEntityRef,
+        baseUrl: config.baseUrl,
+        codeVerifier: verifier,
+        redirectUri,
+      },
+    });
+    res.json({
+      authorizationUrl: buildAuthorizationUrl({
+        baseUrl: config.baseUrl,
+        clientId: client.clientId,
+        redirectUri,
+        state,
+        codeChallenge: challenge,
+      }),
+    });
+  });
+
+  router.get('/oauth/callback', async (req, res) => {
+    const { code, state } = req.query;
+    if (typeof code !== 'string' || typeof state !== 'string') {
+      res.status(400).send('Missing code or state.');
+      return;
+    }
+    const stored = await tokenStore.consumeState({ state });
+    if (!stored) {
+      res.status(400).send('Unknown or already-used state.');
+      return;
+    }
+    const client = await resolveClient();
+    if (!client) {
+      res.status(409).send('Checkstack client is not registered yet.');
+      return;
+    }
+    try {
+      const tokens = await exchangeCode({
+        fetchImpl,
+        baseUrl: config.baseUrl,
+        clientId: client.clientId,
+        clientSecret: client.clientSecret,
+        code,
+        codeVerifier: stored.codeVerifier,
+        redirectUri: stored.redirectUri,
+      });
+      await tokenStore.saveTokens({
+        tokens: {
+          userEntityRef: stored.userEntityRef,
+          baseUrl: stored.baseUrl,
+          clientId: client.clientId,
+          refreshToken: tokens.refreshToken ?? '',
+          accessToken: tokens.accessToken,
+          accessTokenExpiresAt: tokens.expiresInSeconds
+            ? Date.now() + tokens.expiresInSeconds * 1000
+            : undefined,
+          scopes: tokens.scopes,
+          identity: tokens.identity,
+        },
+      });
+      res.type('html').send(POPUP_CLOSE_HTML);
+    } catch (error) {
+      logger.error(`Checkstack OAuth callback failed: ${String(error)}`);
+      res.status(502).send('Checkstack token exchange failed.');
+    }
+  });
+
+  router.post('/disconnect', async (req, res) => {
+    const userEntityRef = await userEntityRefOf(req);
+    if (!userEntityRef) {
+      res.status(401).json({ error: 'user credentials required' });
+      return;
+    }
+    const { client, tokens } = await connectionStateOf(userEntityRef);
+    if (client && tokens) {
+      try {
+        await revokeToken({
+          fetchImpl,
+          baseUrl: config.baseUrl,
+          clientId: client.clientId,
+          clientSecret: client.clientSecret,
+          token: tokens.refreshToken,
+        });
+      } catch (error) {
+        logger.warn(`Checkstack token revocation failed: ${String(error)}`);
+      }
+    }
+    await tokenStore.deleteTokens({ userEntityRef, baseUrl: config.baseUrl });
+    res.json({ disconnected: true });
+  });
+
+  router.get('/setup-check', async (req, res) => {
+    const userEntityRef = await userEntityRefOf(req);
+    if (!userEntityRef) {
+      res.status(401).json({ error: 'user credentials required' });
+      return;
+    }
+    const { tokens } = await connectionStateOf(userEntityRef);
+    res.json(
+      await buildSetupCheck({
+        config,
+        fetchImpl,
+        registration,
+        connected: tokens !== undefined,
+      }),
+    );
+  });
+
+  router.post('/embed/listWidgets', async (req, res) => {
+    const body: unknown = req.body;
+    await handleEmbed(req, res, accessToken =>
+      embedProxy.listWidgets({
+        accessToken,
+        input: listWidgetsInputSchema.parse(body),
+      }),
+    );
+  });
+
+  router.post('/embed/resolveWidgetData', async (req, res) => {
+    const body: unknown = req.body;
+    await handleEmbed(req, res, accessToken =>
+      embedProxy.resolveWidgetData({
+        accessToken,
+        input: resolveWidgetDataInputSchema.parse(body),
+      }),
+    );
+  });
+
+  router.post('/embed/resolveEntityLinks', async (req, res) => {
+    const body: unknown = req.body;
+    await handleEmbed(req, res, accessToken =>
+      embedProxy.resolveEntityLinks({
+        accessToken,
+        input: resolveEntityLinksInputSchema.parse(body),
+      }),
+    );
+  });
+
+  return router;
+}

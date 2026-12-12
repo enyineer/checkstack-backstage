@@ -1,37 +1,3 @@
-/*
- * The semantic tone bridge of the widget renderer.
- *
- * The vocabulary never carries a colour: it carries a semantic tone, and these
- * rules map each tone onto BUI token families, so every primitive built here
- * follows the host theme in light and dark without shipping any colour from the
- * server. `--cs-*` is namespaced so it never clashes with BUI's own variables.
- */
-[data-tone='neutral'] {
-  --cs-tone-fg: var(--bui-fg-secondary);
-  --cs-tone-bg: var(--bui-bg-neutral-2);
-  --cs-tone-border: var(--bui-border-1);
-}
-[data-tone='info'] {
-  --cs-tone-fg: var(--bui-fg-info);
-  --cs-tone-bg: var(--bui-bg-info);
-  --cs-tone-border: var(--bui-border-info);
-}
-[data-tone='success'] {
-  --cs-tone-fg: var(--bui-fg-success);
-  --cs-tone-bg: var(--bui-bg-success);
-  --cs-tone-border: var(--bui-border-success);
-}
-[data-tone='warning'] {
-  --cs-tone-fg: var(--bui-fg-warning);
-  --cs-tone-bg: var(--bui-bg-warning);
-  --cs-tone-border: var(--bui-border-warning);
-}
-[data-tone='danger'] {
-  --cs-tone-fg: var(--bui-fg-danger);
-  --cs-tone-bg: var(--bui-bg-danger);
-  --cs-tone-border: var(--bui-border-danger);
-}
-
 /* ── Status dot ─────────────────────────────────────────────────────────── */
 .statusDot {
   display: inline-flex;
@@ -273,28 +239,4 @@
   color: var(--bui-fg-primary);
   border-bottom: 1px solid var(--bui-border-1);
   padding: var(--bui-space-1) var(--bui-space-2);
-}
-
-/*
- * The semantic accent bridge. An `accent` on a container draws a left border in
- * the accent family; it never changes text colour, so an accent cannot be
- * mistaken for a status.
- */
-[data-accent='neutral'] {
-  --cs-accent-border: var(--bui-border-2);
-}
-[data-accent='brand'] {
-  --cs-accent-border: var(--bui-accent-bg);
-}
-[data-accent='info'] {
-  --cs-accent-border: var(--bui-border-info);
-}
-[data-accent='success'] {
-  --cs-accent-border: var(--bui-border-success);
-}
-[data-accent='warning'] {
-  --cs-accent-border: var(--bui-border-warning);
-}
-[data-accent='danger'] {
-  --cs-accent-border: var(--bui-border-danger);
 }

@@ -28,15 +28,13 @@ describe('widget layout schema parity', () => {
     ({ value, valid, zodOnly }) => {
       const ajvAccepts: boolean = validate(value);
       const zodAccepts = widgetLayoutSchema.safeParse(value).success;
-      if (zodOnly) {
-        // The JSON Schema is purely structural; refinements (URL scheme,
-        // depth) are enforced by zod on the host and by Checkstack server-side.
-        expect(ajvAccepts).toBe(true);
-        expect(zodAccepts).toBe(false);
-        return;
-      }
-      expect(ajvAccepts).toBe(valid);
-      expect(zodAccepts).toBe(valid);
+      // The JSON Schema is purely structural; refinements (URL scheme, depth)
+      // are enforced by zod on the host and by Checkstack server-side, so a
+      // `zodOnly` fixture is accepted by Ajv and rejected by zod.
+      const expectedAjv = zodOnly ? true : valid;
+      const expectedZod = zodOnly ? false : valid;
+      expect(ajvAccepts).toBe(expectedAjv);
+      expect(zodAccepts).toBe(expectedZod);
     },
   );
 

@@ -1,0 +1,298 @@
+/* Surface layout. Every value is a BUI token or a `--cs-*` tone variable. */
+
+.card {
+  min-width: 0;
+}
+
+.skeletonRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-2);
+  width: 100%;
+}
+
+.stateText {
+  color: var(--bui-fg-secondary);
+  font-size: var(--bui-font-size-3);
+}
+
+.widgetFooter {
+  display: flex;
+  align-items: center;
+  gap: var(--bui-space-3);
+  margin-top: var(--bui-space-3);
+  font-size: var(--bui-font-size-2);
+  color: var(--bui-fg-secondary);
+}
+.footerLink {
+  color: var(--bui-accent-fg);
+}
+.footerNote {
+  color: var(--bui-fg-secondary);
+}
+
+/* ── Entity surfaces ────────────────────────────────────────────────────── */
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-4);
+  width: 100%;
+}
+.linkBar {
+  display: flex;
+  align-items: center;
+  gap: var(--bui-space-3);
+  flex-wrap: wrap;
+  font-size: var(--bui-font-size-3);
+  color: var(--bui-fg-secondary);
+}
+.linkBarSpacer {
+  flex: 1;
+}
+.envSelect {
+  border: 1px solid var(--bui-border-1);
+  border-radius: var(--bui-radius-2);
+  padding: var(--bui-space-1) var(--bui-space-2);
+  background: var(--bui-bg-neutral-1);
+  color: var(--bui-fg-primary);
+  font-size: var(--bui-font-size-3);
+}
+.widgetGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: var(--bui-space-4);
+  align-items: start;
+}
+
+/* ── Connect card ───────────────────────────────────────────────────────── */
+.connect {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--bui-space-3);
+  padding: var(--bui-space-6);
+}
+.connectIcon {
+  color: var(--bui-accent-fg);
+}
+.connectTitle {
+  font-size: var(--bui-font-size-6);
+  font-weight: var(--bui-font-weight-bold);
+  color: var(--bui-fg-primary);
+}
+.connectText {
+  color: var(--bui-fg-secondary);
+  max-width: 32rem;
+}
+.connectHint {
+  color: var(--bui-fg-secondary);
+  font-size: var(--bui-font-size-2);
+}
+
+/* ── Setup checker ──────────────────────────────────────────────────────── */
+.setupGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--bui-space-5);
+  align-items: start;
+}
+.setupPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-3);
+}
+.setupRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bui-space-3);
+  padding: var(--bui-space-3) 0;
+  border-bottom: 1px solid var(--bui-border-1);
+}
+.setupRowBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-1);
+  min-width: 0;
+  flex: 1;
+}
+.setupRowLabel {
+  color: var(--bui-fg-primary);
+  font-weight: var(--bui-font-weight-bold);
+}
+.setupRowDetail {
+  color: var(--bui-fg-secondary);
+  font-size: var(--bui-font-size-3);
+}
+.setupAction {
+  align-self: center;
+}
+.install {
+  background: var(--bui-bg-neutral-2);
+  border: 1px solid var(--bui-border-1);
+  border-radius: var(--bui-radius-2);
+  padding: var(--bui-space-3);
+  font-family: var(--bui-font-monospace);
+  font-size: var(--bui-font-size-2);
+  white-space: pre-wrap;
+  color: var(--bui-fg-primary);
+  overflow-x: auto;
+}
+.matchCards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--bui-space-3);
+}
+.matchCard {
+  border: 1px solid var(--bui-border-1);
+  border-radius: var(--bui-radius-2);
+  padding: var(--bui-space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-1);
+}
+.matchCardActive {
+  border-color: var(--bui-accent-bg);
+  box-shadow: 0 0 0 1px var(--bui-accent-bg);
+}
+.matchCardTitle {
+  font-weight: var(--bui-font-weight-bold);
+  color: var(--bui-fg-primary);
+}
+.matchCardText {
+  color: var(--bui-fg-secondary);
+  font-size: var(--bui-font-size-2);
+}
+.dryRun {
+  display: flex;
+  gap: var(--bui-space-2);
+  flex-wrap: wrap;
+}
+.chip {
+  border-radius: var(--bui-radius-full);
+  padding: 0 var(--bui-space-2);
+  font-size: var(--bui-font-size-2);
+  border: 1px solid var(--cs-tone-border, var(--bui-border-1));
+  color: var(--cs-tone-fg, var(--bui-fg-primary));
+  background: var(--cs-tone-bg, var(--bui-bg-neutral-2));
+}
+
+/* ── Link review ────────────────────────────────────────────────────────── */
+.linksToolbar {
+  display: flex;
+  gap: var(--bui-space-3);
+  flex-wrap: wrap;
+  align-items: center;
+}
+.linksTabs {
+  display: flex;
+  gap: var(--bui-space-4);
+  border-bottom: 1px solid var(--bui-border-1);
+  padding-bottom: var(--bui-space-2);
+}
+.linksTab {
+  color: var(--bui-fg-secondary);
+  font-size: var(--bui-font-size-3);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+.linksTabActive {
+  color: var(--bui-accent-fg);
+  border-bottom: 2px solid var(--bui-accent-bg);
+}
+.linksTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--bui-font-size-3);
+}
+.linksTable th {
+  text-align: left;
+  color: var(--bui-fg-secondary);
+  font-weight: var(--bui-font-weight-bold);
+  border-bottom: 1px solid var(--bui-border-1);
+  padding: var(--bui-space-2);
+}
+.linksTable td {
+  border-bottom: 1px solid var(--bui-border-1);
+  padding: var(--bui-space-2);
+  color: var(--bui-fg-primary);
+}
+.linksFooter {
+  display: flex;
+  align-items: center;
+  gap: var(--bui-space-3);
+  font-size: var(--bui-font-size-2);
+  color: var(--bui-fg-secondary);
+  margin-top: var(--bui-space-3);
+}
+
+/* ── Home widgets ───────────────────────────────────────────────────────── */
+.homeWidget {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-3);
+  width: 100%;
+}
+.homeList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-2);
+}
+.homeRow {
+  display: flex;
+  align-items: center;
+  gap: var(--bui-space-3);
+  font-size: var(--bui-font-size-3);
+}
+.homeRowTitle {
+  color: var(--bui-fg-primary);
+  flex: 1;
+  min-width: 0;
+}
+.homeRowMeta {
+  color: var(--bui-fg-secondary);
+  font-size: var(--bui-font-size-2);
+}
+.homeFooter {
+  font-size: var(--bui-font-size-2);
+  color: var(--bui-fg-secondary);
+}
+
+/* ── Personal connection ────────────────────────────────────────────────── */
+.connection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-3);
+  max-width: 40rem;
+}
+.connectionHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--bui-space-2);
+  font-weight: var(--bui-font-weight-bold);
+  color: var(--bui-fg-primary);
+}
+.connectionRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--bui-space-3);
+}
+.connectionBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-1);
+  flex: 1;
+}
+.connectionNote {
+  color: var(--bui-fg-secondary);
+  font-size: var(--bui-font-size-2);
+}
+
+.iconTone {
+  display: inline-flex;
+  align-items: center;
+  color: var(--cs-tone-fg, var(--bui-fg-primary));
+  flex: none;
+}

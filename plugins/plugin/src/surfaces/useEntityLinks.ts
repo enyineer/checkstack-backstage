@@ -1,0 +1,76 @@
+import type {
+  EntityLink,
+  WidgetEnvironment,
+} from '@checkstack/backstage-plugin-common';
+import { useApi } from '@backstage/frontend-plugin-api';
+import { useEffect, useState } from 'react';
+
+import { checkstackApiRef } from '../api/client';
+
+/**
+ * The Checkstack systems a Backstage entity is linked to, with provenance. Used
+ * by the entity surfaces to show "linked to <system> by <provenance>" and by the
+ * link review view. Suggestions are never applied automatically.
+ */
+export interface EntityLinksResult {
+  links: EntityLink[];
+  loading: boolean;
+  error?: string;
+}
+
+export function useEntityLinks({
+  entityRef,
+  environment = 'production',
+}: {
+  entityRef?: string;
+  environment?: WidgetEnvironment;
+}): EntityLinksResult {
+  const api = useApi(checkstackApiRef);
+  const [links, setLinks] = useState<EntityLink[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+
+  useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      if (!entityRef) {
+        setLinks([]);
+        return;
+      }
+      setLoading(true);
+      setError(undefined);
+      try {
+        const resolved = await api.resolveEntityLinks({
+          entityRefs: [entityRef],
+          environment,
+        });
+        if (!cancelled) setLinks(resolved);
+      } catch (caught) {
+        if (!cancelled) {
+          setError(caught instanceof Error ? caught.message : 'Checkstack is unreachable.');
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [api, entityRef, environment]);
+
+  return { links, loading, error };
+}
+
+/** Build a Backstage entity ref from an entity's kind, namespace and name. */
+export function entityRefFrom({
+  kind,
+  namespace,
+  name,
+}: {
+  kind: string;
+  namespace?: string;
+  name: string;
+}): string {
+  return `${kind}:${namespace ?? 'default'}/${name}`;
+}

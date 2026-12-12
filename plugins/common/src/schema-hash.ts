@@ -23,6 +23,15 @@ export const WIDGET_LAYOUT_SCHEMA_HASH_RELATIVE_PATH =
   'generated/widget-layout.v1.schema.sha256';
 
 /**
+ * The base path of the versioned widget JSON Schemas on Checkstack, mirroring
+ * `core/embed-common/src/schema-endpoint.ts`.
+ */
+export const EMBED_SCHEMA_BASE_PATH = '/api/embed/v1/schemas';
+
+/** The stable path of the widget layout schema on Checkstack. */
+export const WIDGET_LAYOUT_SCHEMA_PATH = `${EMBED_SCHEMA_BASE_PATH}/widget-layout.v${WIDGET_LAYOUT_SCHEMA_VERSION}.json`;
+
+/**
  * Where the Checkstack monorepo keeps the same file, relative to its root. The
  * cross-repo drift test reads this when `CHECKSTACK_REPO` is set, so the two
  * sides are compared against one source of truth.
