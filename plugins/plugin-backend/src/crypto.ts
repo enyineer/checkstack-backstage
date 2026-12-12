@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
 
 /**
  * The at-rest encryption of the per-user Checkstack tokens.
@@ -14,9 +14,17 @@ const ALGORITHM = 'aes-256-gcm';
 const IV_BYTES = 12;
 const VERSION = 'v1';
 
-/** Derive the 32-byte AES key from the config secret. */
+/** Derive the 32-byte AES key from the config secret with HKDF-SHA256. */
 export function deriveKey({ secret }: { secret: string }): Buffer {
-  return createHash('sha256').update(secret, 'utf8').digest();
+  return Buffer.from(
+    hkdfSync(
+      'sha256',
+      Buffer.from(secret, 'utf8'),
+      Buffer.from('checkstack-backstage-v1', 'utf8'),
+      Buffer.from('checkstack-backstage-token-encryption', 'utf8'),
+      32,
+    ),
+  );
 }
 
 /** Encrypt a secret into a versioned, self-describing payload. */

@@ -36,4 +36,21 @@ describe('token encryption', () => {
       'Unsupported encrypted payload format.',
     );
   });
+
+  it('derives a deterministic 32-byte key that differs per secret', () => {
+    const a = deriveKey({ secret: 'same-secret' });
+    const b = deriveKey({ secret: 'same-secret' });
+    const c = deriveKey({ secret: 'different-secret' });
+    expect(a).toHaveLength(32);
+    expect(a.equals(b)).toBe(true);
+    expect(a.equals(c)).toBe(false);
+  });
+
+  it('derives the key with HKDF-SHA256, not a bare hash', () => {
+    // A known-answer test pins the KDF: a bare sha256 would produce different
+    // bytes, so this fails if deriveKey stops being an HKDF.
+    expect(deriveKey({ secret: 'checkstack-kat-secret' }).toString('hex')).toBe(
+      '17ea3be8e11e1823d1517cc6aaac9bd756a5ed0475c56cb9db869a91f756bf39',
+    );
+  });
 });
