@@ -33,10 +33,12 @@ export function isAllowedWidgetLink({ url }: { url: string }): boolean {
 
 /**
  * Whether a value is a safe `openUrl` deep link: an allowed absolute URL or a
- * root-relative path. A protocol-relative URL (`//...`) is rejected.
+ * root-relative path. A protocol-relative URL (`//...`) is rejected, and so is a
+ * backslash protocol-relative URL (`/\...`), which browsers normalise to `//`.
  */
 export function isAllowedWidgetOpenUrl({ url }: { url: string }): boolean {
-  if (url.startsWith('/')) return !url.startsWith('//');
+  if (url.startsWith('//') || url.startsWith('/\\')) return false;
+  if (url.startsWith('/')) return true;
   return isAllowedWidgetLink({ url });
 }
 
