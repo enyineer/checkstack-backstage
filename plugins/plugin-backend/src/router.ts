@@ -11,7 +11,7 @@ import type {
   HttpAuthService,
   LoggerService,
 } from '@backstage/backend-plugin-api';
-import { Router } from 'express';
+import { Router, json } from 'express';
 import type { Request, Response } from 'express';
 
 import type { CheckstackConfig } from './config';
@@ -60,7 +60,16 @@ const POPUP_CLOSE_HTML = `<!doctype html><html><head><meta charset="utf-8"><titl
 <body style="font-family: system-ui, sans-serif; padding: 2rem;">
 <p>Connected to Checkstack. You can close this window.</p>
 <script>
-  try { if (window.opener) { window.opener.location.reload(); } } catch (e) {}
+  // The opener may be on a different origin (split-origin deployment, dev
+  // server), so a direct window.opener.location.reload() is blocked. Post a
+  // message instead; the opener reloads on receipt. The same-origin reload is
+  // kept as a best-effort fallback.
+  try {
+    if (window.opener) {
+      window.opener.postMessage({ type: 'checkstack:connected' }, '*');
+      try { window.opener.location.reload(); } catch (e) {}
+    }
+  } catch (e) {}
   window.close();
 </script>
 </body></html>`;
@@ -77,6 +86,9 @@ export function createRouter(options: RouterOptions): Router {
     registration,
   } = options;
   const router = Router();
+  // The proxy routes read a JSON body; Backstage's httpRouter does not parse
+  // bodies for plugin routers, so parse here (bounded).
+  router.use(json({ limit: '1mb' }));
   const redirectUri = redirectUriFor({
     backendBaseUrl: config.backendBaseUrl,
     redirectPath: '/api/checkstack/oauth/callback',
@@ -223,6 +235,11 @@ export function createRouter(options: RouterOptions): Router {
       userRef: userEntityRef,
       method: 'connect',
       notificationsEnabled: true,
+      // The link review's writes need a manage-level write scope. The plugin
+      // requests the read-only `checkstack:write:none` level, so this is false
+      // unless an operator widens the connection; the surfaces then hide the
+      // actions (a denied action is never shown).
+      canManage: tokens.scopes.includes('checkstack:write'),
       checkstackUser: {
         id: tokens.identity?.sub ?? userEntityRef,
         name: tokens.identity?.name ?? tokens.identity?.sub ?? userEntityRef,
@@ -275,6 +292,15 @@ export function createRouter(options: RouterOptions): Router {
     }
     const stored = await tokenStore.consumeState({ state });
     if (!stored) {
+      // A REPLAYED callback: some browsers (and dev servers) request the
+      // callback twice, and the second request finds the state already
+      // consumed. Never exchange the code a second time (single-use tokens),
+      // but close the pop-up cleanly so the opener still refreshes. A state we
+      // have never seen stays a hard 400.
+      if (await tokenStore.hasState({ state })) {
+        if (!res.headersSent) res.type('html').send(POPUP_CLOSE_HTML);
+        return;
+      }
       res.status(400).send('Unknown or already-used state.');
       return;
     }

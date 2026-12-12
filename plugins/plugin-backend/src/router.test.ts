@@ -220,6 +220,9 @@ describe('checkstack backend router', () => {
     const connection = await fetch(`${base}/connection`);
     expect(await connection.json()).toMatchObject({
       connected: true,
+      // The fake token carries only `openid`, so the connection is read-only
+      // and the link review hides its manage actions.
+      canManage: false,
       checkstackUser: { id: 'u1', name: 'Jane Doe' },
     });
 
@@ -233,13 +236,30 @@ describe('checkstack backend router', () => {
     expect(list[0].id).toBe('health.overview');
   });
 
-  it('rejects a replayed callback', async () => {
+  it('closes a replayed callback without minting a second token', async () => {
     const start = await fetch(`${base}/connect/start`, { method: 'POST' });
     const { authorizationUrl } = (await start.json()) as { authorizationUrl: string };
     const state = new URL(authorizationUrl).searchParams.get('state');
-    await fetch(`${base}/oauth/callback?code=c&state=${state}`);
+    const first = await fetch(`${base}/oauth/callback?code=c&state=${state}`);
+    expect(first.status).toBe(200);
+
+    // Some browsers (and dev servers) request the callback twice. The replay
+    // finds the state consumed: it closes the pop-up so the opener refreshes,
+    // but never exchanges the code again.
     const replay = await fetch(`${base}/oauth/callback?code=c&state=${state}`);
-    expect(replay.status).toBe(400);
+    expect(replay.status).toBe(200);
+    expect(await replay.text()).toContain('Connected to Checkstack');
+
+    const tokenCalls = checkstack.calls.filter(call =>
+      call.endsWith('/api/auth/oauth2/token'),
+    );
+    expect(tokenCalls).toHaveLength(1);
+  });
+
+  it('rejects a callback for a state that was never issued', async () => {
+    const unknown = await fetch(`${base}/oauth/callback?code=c&state=never-issued`);
+    expect(unknown.status).toBe(400);
+    expect(await unknown.text()).toContain('Unknown or already-used state');
   });
 
   it('maps a denied read to 403 so the surface renders nothing', async () => {

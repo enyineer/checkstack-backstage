@@ -217,6 +217,17 @@ export class CheckstackTokenStore {
   }
 
   /**
+   * Whether a state row exists at all (consumed or not). Lets the callback tell
+   * a REPLAYED authorization (the same callback requested twice, which some
+   * browsers and dev servers do) from an unknown state, without ever minting a
+   * second token.
+   */
+  async hasState({ state }: { state: string }): Promise<boolean> {
+    const row = await this.knex(STATE_TABLE).where({ state }).first();
+    return row !== undefined;
+  }
+
+  /**
    * Consume a state exactly once. A second call for the same state returns
    * `undefined`, so a replayed callback cannot mint a second token.
    */

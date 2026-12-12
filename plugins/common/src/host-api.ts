@@ -65,6 +65,13 @@ export const connectionStateSchema = z.object({
   method: connectionMethodSchema.optional(),
   connectedAt: z.iso.datetime().optional(),
   notificationsEnabled: z.boolean().optional(),
+  /**
+   * Whether the stored Checkstack token carries a write scope strong enough to
+   * manage systems (the link review's Link / Reject / Restore). Read-only
+   * connections report `false`, and the surfaces HIDE the actions rather than
+   * offering a button that would be denied.
+   */
+  canManage: z.boolean().optional(),
 });
 export type ConnectionState = z.infer<typeof connectionStateSchema>;
 
