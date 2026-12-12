@@ -1,0 +1,17 @@
+node_modules
+dist
+dist-types
+.yarn/*
+!.yarn/releases
+!.yarn/patches
+!.yarn/plugins
+!.yarn/sdks
+!.yarn/versions
+coverage
+*.log
+.DS_Store
+visual/out
+visual/playwright-report
+test-results
+.env
+.env.*

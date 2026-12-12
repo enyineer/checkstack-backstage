@@ -1,0 +1,300 @@
+/*
+ * The semantic tone bridge of the widget renderer.
+ *
+ * The vocabulary never carries a colour: it carries a semantic tone, and these
+ * rules map each tone onto BUI token families, so every primitive built here
+ * follows the host theme in light and dark without shipping any colour from the
+ * server. `--cs-*` is namespaced so it never clashes with BUI's own variables.
+ */
+[data-tone='neutral'] {
+  --cs-tone-fg: var(--bui-fg-secondary);
+  --cs-tone-bg: var(--bui-bg-neutral-2);
+  --cs-tone-border: var(--bui-border-1);
+}
+[data-tone='info'] {
+  --cs-tone-fg: var(--bui-fg-info);
+  --cs-tone-bg: var(--bui-bg-info);
+  --cs-tone-border: var(--bui-border-info);
+}
+[data-tone='success'] {
+  --cs-tone-fg: var(--bui-fg-success);
+  --cs-tone-bg: var(--bui-bg-success);
+  --cs-tone-border: var(--bui-border-success);
+}
+[data-tone='warning'] {
+  --cs-tone-fg: var(--bui-fg-warning);
+  --cs-tone-bg: var(--bui-bg-warning);
+  --cs-tone-border: var(--bui-border-warning);
+}
+[data-tone='danger'] {
+  --cs-tone-fg: var(--bui-fg-danger);
+  --cs-tone-bg: var(--bui-bg-danger);
+  --cs-tone-border: var(--bui-border-danger);
+}
+
+/* ── Status dot ─────────────────────────────────────────────────────────── */
+.statusDot {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bui-space-2);
+  font-size: var(--bui-font-size-3);
+  color: var(--bui-fg-primary);
+}
+.statusDotGlyph {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: var(--bui-radius-full);
+  background: var(--cs-tone-fg);
+  box-shadow: 0 0 0 2px var(--cs-tone-bg);
+  flex: none;
+}
+
+/* ── Divider ────────────────────────────────────────────────────────────── */
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--bui-space-3);
+  width: 100%;
+}
+.dividerRule {
+  height: 1px;
+  flex: 1;
+  background: var(--bui-border-1);
+}
+.dividerLabel {
+  font-size: var(--bui-font-size-2);
+  color: var(--bui-fg-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* ── Key / value ────────────────────────────────────────────────────────── */
+.keyValue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-2);
+  margin: 0;
+}
+.keyValueRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--bui-space-4);
+}
+.keyValueKey {
+  font-size: var(--bui-font-size-3);
+  color: var(--bui-fg-secondary);
+}
+.keyValueValue {
+  font-size: var(--bui-font-size-3);
+  font-weight: var(--bui-font-weight-bold);
+  color: var(--cs-tone-fg, var(--bui-fg-primary));
+}
+
+/* ── Gauge / progress ───────────────────────────────────────────────────── */
+.gauge {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-2);
+  width: 100%;
+}
+.gaugeHeader {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--bui-space-3);
+  font-size: var(--bui-font-size-3);
+  color: var(--bui-fg-secondary);
+}
+.gaugeTrack {
+  position: relative;
+  height: 0.5rem;
+  width: 100%;
+  border-radius: var(--bui-radius-full);
+  background: var(--bui-bg-neutral-3);
+  overflow: hidden;
+}
+.gaugeFill {
+  height: 100%;
+  border-radius: var(--bui-radius-full);
+  background: var(--cs-tone-fg, var(--bui-fg-info));
+}
+
+/* ── Sparkline / time series ────────────────────────────────────────────── */
+.chart {
+  display: block;
+  width: 100%;
+  color: var(--cs-tone-fg, var(--bui-fg-info));
+}
+.chartStroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.chartFill {
+  fill: var(--cs-tone-bg, var(--bui-bg-info));
+  opacity: 0.4;
+}
+.chartAxis {
+  stroke: var(--bui-border-1);
+  stroke-width: 1;
+}
+.chartEmpty {
+  font-size: var(--bui-font-size-2);
+  color: var(--bui-fg-secondary);
+}
+
+/* ── Bars ───────────────────────────────────────────────────────────────── */
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-2);
+  width: 100%;
+}
+.barRow {
+  display: grid;
+  grid-template-columns: minmax(4rem, 8rem) 1fr auto;
+  align-items: center;
+  gap: var(--bui-space-3);
+  font-size: var(--bui-font-size-3);
+}
+.barLabel {
+  color: var(--bui-fg-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.barTrack {
+  height: 0.5rem;
+  border-radius: var(--bui-radius-full);
+  background: var(--bui-bg-neutral-3);
+  overflow: hidden;
+}
+.barFill {
+  height: 100%;
+  border-radius: var(--bui-radius-full);
+  background: var(--cs-tone-fg, var(--bui-fg-info));
+}
+.barValue {
+  color: var(--bui-fg-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Heat strip ─────────────────────────────────────────────────────────── */
+.heatStrip {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+}
+.heatCell {
+  flex: 1;
+  height: 1.25rem;
+  border-radius: var(--bui-radius-1);
+  background: var(--cs-tone-bg);
+  border: 1px solid var(--cs-tone-border);
+}
+.heatLegend {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--bui-font-size-1);
+  color: var(--bui-fg-secondary);
+  margin-top: var(--bui-space-1);
+}
+
+/* ── Tone badge ─────────────────────────────────────────────────────────── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bui-space-1);
+  padding: 0 var(--bui-space-2);
+  height: 1.25rem;
+  border-radius: var(--bui-radius-full);
+  font-size: var(--bui-font-size-2);
+  font-weight: var(--bui-font-weight-bold);
+  color: var(--cs-tone-fg);
+  background: var(--cs-tone-bg);
+  border: 1px solid var(--cs-tone-border);
+}
+
+/* ── List ───────────────────────────────────────────────────────────────── */
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-2);
+  width: 100%;
+}
+.listRow {
+  display: flex;
+  align-items: center;
+  gap: var(--bui-space-2);
+  font-size: var(--bui-font-size-3);
+}
+.listDot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--bui-radius-full);
+  background: var(--cs-tone-fg, var(--bui-fg-secondary));
+  flex: none;
+}
+.listBody {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.listTitle {
+  color: var(--bui-fg-primary);
+}
+.listSubtitle {
+  color: var(--bui-fg-secondary);
+  font-size: var(--bui-font-size-2);
+}
+.listLink {
+  margin-left: auto;
+}
+
+/* ── Table ──────────────────────────────────────────────────────────────── */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--bui-font-size-3);
+}
+.table th {
+  text-align: left;
+  font-weight: var(--bui-font-weight-bold);
+  color: var(--bui-fg-secondary);
+  border-bottom: 1px solid var(--bui-border-1);
+  padding: var(--bui-space-1) var(--bui-space-2);
+}
+.table td {
+  color: var(--bui-fg-primary);
+  border-bottom: 1px solid var(--bui-border-1);
+  padding: var(--bui-space-1) var(--bui-space-2);
+}
+
+/*
+ * The semantic accent bridge. An `accent` on a container draws a left border in
+ * the accent family; it never changes text colour, so an accent cannot be
+ * mistaken for a status.
+ */
+[data-accent='neutral'] {
+  --cs-accent-border: var(--bui-border-2);
+}
+[data-accent='brand'] {
+  --cs-accent-border: var(--bui-accent-bg);
+}
+[data-accent='info'] {
+  --cs-accent-border: var(--bui-border-info);
+}
+[data-accent='success'] {
+  --cs-accent-border: var(--bui-border-success);
+}
+[data-accent='warning'] {
+  --cs-accent-border: var(--bui-border-warning);
+}
+[data-accent='danger'] {
+  --cs-accent-border: var(--bui-border-danger);
+}

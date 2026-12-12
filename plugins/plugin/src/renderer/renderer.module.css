@@ -1,0 +1,202 @@
+/* Layout of the widget renderer. No colour literal anywhere: every value is a
+ * BUI token or a `--cs-*` tone/accent variable resolved by the tone bridge. */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-4);
+  width: 100%;
+}
+.stack[data-density='compact'] {
+  gap: var(--bui-space-2);
+}
+.stack[data-accent] {
+  border-left: 2px solid var(--cs-accent-border);
+  padding-left: var(--bui-space-3);
+}
+
+.row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--bui-space-4);
+  width: 100%;
+}
+.row[data-wrap='true'] {
+  flex-wrap: wrap;
+}
+.row[data-density='compact'] {
+  gap: var(--bui-space-2);
+}
+.row[data-accent] {
+  border-left: 2px solid var(--cs-accent-border);
+  padding-left: var(--bui-space-3);
+}
+
+.columns {
+  display: flex;
+  gap: var(--bui-space-4);
+  width: 100%;
+}
+.column {
+  min-width: 0;
+  flex-grow: 1;
+  flex-basis: 0;
+}
+
+.grid {
+  display: grid;
+  gap: var(--bui-space-4);
+  width: 100%;
+}
+.grid[data-density='compact'] {
+  gap: var(--bui-space-2);
+}
+.grid[data-accent] {
+  border-left: 2px solid var(--cs-accent-border);
+  padding-left: var(--bui-space-3);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-3);
+  width: 100%;
+}
+.section[data-accent] {
+  border-left: 2px solid var(--cs-accent-border);
+  padding-left: var(--bui-space-3);
+}
+.sectionTitle {
+  font-size: var(--bui-font-size-4);
+  font-weight: var(--bui-font-weight-bold);
+  color: var(--bui-fg-primary);
+  margin: 0;
+}
+.sectionDescription {
+  font-size: var(--bui-font-size-3);
+  color: var(--bui-fg-secondary);
+  margin: 0;
+}
+
+.element {
+  min-width: 0;
+}
+.alignStart {
+  text-align: left;
+}
+.alignCenter {
+  text-align: center;
+}
+.alignEnd {
+  text-align: right;
+}
+
+/* ── Stat ───────────────────────────────────────────────────────────────── */
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-1);
+}
+.statLabel {
+  font-size: var(--bui-font-size-3);
+  color: var(--bui-fg-secondary);
+}
+.statValue {
+  display: flex;
+  align-items: baseline;
+  gap: var(--bui-space-2);
+  font-weight: var(--bui-font-weight-bold);
+  color: var(--cs-tone-fg, var(--bui-fg-primary));
+}
+.statUnit {
+  font-size: var(--bui-font-size-3);
+  font-weight: var(--bui-font-weight-regular);
+  color: var(--bui-fg-secondary);
+}
+
+/* ── Big number ─────────────────────────────────────────────────────────── */
+.bigNumber {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-1);
+}
+.bigNumberValue {
+  font-size: var(--bui-font-size-8);
+  line-height: 1.1;
+  font-weight: var(--bui-font-weight-bold);
+  color: var(--cs-tone-fg, var(--bui-fg-primary));
+}
+.bigNumberLabel {
+  font-size: var(--bui-font-size-3);
+  color: var(--bui-fg-secondary);
+}
+
+/* ── Size steps ─────────────────────────────────────────────────────────── */
+.sizeSm .statValue,
+.sizeSm .bigNumberValue {
+  font-size: var(--bui-font-size-4);
+}
+.sizeMd .statValue {
+  font-size: var(--bui-font-size-6);
+}
+.sizeLg .statValue {
+  font-size: var(--bui-font-size-7);
+}
+.sizeXl .statValue {
+  font-size: var(--bui-font-size-8);
+}
+
+/* ── Emphasis ───────────────────────────────────────────────────────────── */
+.emphasisSubtle {
+  opacity: 0.7;
+}
+.emphasisStrong {
+  font-weight: var(--bui-font-weight-bold);
+}
+
+/* ── Text ───────────────────────────────────────────────────────────────── */
+.text {
+  font-size: var(--bui-font-size-3);
+  color: var(--bui-fg-primary);
+  line-height: 1.5;
+}
+
+/* ── Icon ───────────────────────────────────────────────────────────────── */
+.icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--cs-tone-fg, var(--bui-fg-secondary));
+}
+.iconUnknown {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: var(--bui-radius-full);
+  background: var(--bui-fg-disabled);
+}
+
+/* ── State placeholders ─────────────────────────────────────────────────── */
+.state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-2);
+  padding: var(--bui-space-3) 0;
+  color: var(--bui-fg-secondary);
+  font-size: var(--bui-font-size-3);
+}
+.stateTitle {
+  font-weight: var(--bui-font-weight-bold);
+  color: var(--bui-fg-primary);
+}
+.skeletonRow {
+  display: flex;
+  gap: var(--bui-space-3);
+  width: 100%;
+}
+.freshness {
+  display: flex;
+  align-items: center;
+  gap: var(--bui-space-2);
+  font-size: var(--bui-font-size-2);
+  color: var(--bui-fg-secondary);
+}

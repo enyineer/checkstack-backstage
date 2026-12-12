@@ -1,0 +1,41 @@
+{
+  "name": "checkstack-backstage",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "node": "^24.15.0 || ^26.13.0"
+  },
+  "scripts": {
+    "tsc": "tsc",
+    "lint": "backstage-cli repo lint",
+    "test": "backstage-cli repo test",
+    "build": "backstage-cli repo build",
+    "visual:build": "node scripts/visual/build.mjs",
+    "visual:shots": "playwright test --config visual/playwright.config.ts"
+  },
+  "workspaces": [
+    "plugins/*"
+  ],
+  "devDependencies": {
+    "@backstage/cli": "^0.36.8",
+    "@backstage/cli-defaults": "^0.1.8",
+    "@jest/environment-jsdom-abstract": "^30.5.0",
+    "@playwright/test": "^1.32.3",
+    "@types/jest": "^30.0.0",
+    "@types/jsdom": "^27.0.0",
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.25.0",
+    "jest": "^30.5.0",
+    "jsdom": "^27.1.0",
+    "prettier": "^2.3.2",
+    "typescript": "~5.9.0"
+  },
+  "resolutions": {
+    "@yarnpkg/core": "4.9.1",
+    "@types/react": "^18",
+    "@types/react-dom": "^18"
+  },
+  "prettier": "@backstage/cli/config/prettier",
+  "packageManager": "yarn@4.13.0"
+}
