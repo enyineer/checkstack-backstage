@@ -1,0 +1,13 @@
+{
+  "ignoredFiles": [
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.md",
+    "**/__tests__/**",
+    "**/__mocks__/**",
+    "dev/**",
+    ".eslintrc.js",
+    "tsconfig.json"
+  ],
+  "ignoredPackages": []
+}
