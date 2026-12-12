@@ -40,6 +40,22 @@ for (const [dir, manifest] of manifests) {
 }
 rmSync(out, { recursive: true, force: true });
 
+// changesets/action finds what was published by reading the CLI's v2 output
+// ("New tag:" lines). The v3 CLI prints a different summary, so the action
+// pushed no tags and created no releases for 0.1.0. Keep the CLI on the major
+// the pinned action reads; move both together.
+const SUPPORTED_CHANGESETS_CLI_MAJOR = '2';
+const rootManifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+const installedCli = JSON.parse(
+  readFileSync(join(root, 'node_modules', '@changesets', 'cli', 'package.json'), 'utf8'),
+).version;
+if (installedCli.split('.')[0] !== SUPPORTED_CHANGESETS_CLI_MAJOR) {
+  problems.push(
+    `@changesets/cli is ${installedCli} (range ${rootManifest.devDependencies['@changesets/cli']}); ` +
+      `changesets/action reads only the v${SUPPORTED_CHANGESETS_CLI_MAJOR} publish output`,
+  );
+}
+
 if (problems.length > 0) {
   console.error(`\n${problems.length} packaging problem(s):\n${problems.map(p => `- ${p}`).join('\n')}`);
   process.exit(1);
