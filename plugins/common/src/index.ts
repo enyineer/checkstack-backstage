@@ -211,3 +211,5 @@ export {
   type RestoreEntityLinkInput,
   type SuggestedEntityLink,
 } from './backstage-contract';
+
+export { CHECKSTACK_WIDGET_IDS } from './widget-ids';

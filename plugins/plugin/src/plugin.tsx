@@ -21,7 +21,7 @@ import { HOME_WIDGETS, HomeWidgetContent } from './surfaces/HomeWidgets';
  * - `api` - the Checkstack client (calls the Backstage backend plugin);
  * - `entity-content` - the Checkstack tab on a catalog entity page;
  * - `entity-card` - the Checkstack status card;
- * - four `home.widget` extensions - the home page widgets;
+ * - six `home.widget` extensions - the home page widgets;
  * - three pages - the setup checker, the link review view and the personal
  *   connection.
  *
@@ -77,7 +77,9 @@ const homeWidgetExtensions = HOME_WIDGETS.map(entry =>
       title: entry.title,
       description: `Checkstack: ${entry.title}`,
       components: async () => ({
-        Content: () => <HomeWidgetContent widgetId={entry.widgetId} />,
+        Content: () => (
+          <HomeWidgetContent widgetId={entry.widgetId} hint={entry.hint} />
+        ),
       }),
     },
   }),
