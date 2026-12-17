@@ -9,6 +9,7 @@ import { checkstackApiRef } from '../api/client';
 import { ConnectCheckstack } from './ConnectCheckstack';
 import { WidgetCard } from './WidgetCard';
 import styles from './surfaces.module.css';
+import { linkBarModel } from './linkBarModel';
 import { entityRefFrom, useEntityLinks } from './useEntityLinks';
 import { useWidgetSurface } from './useWidgetSurface';
 
@@ -17,9 +18,11 @@ const ENVIRONMENTS = ['production', 'staging', 'development'];
 /** The tab's link bar: the real link, or the connect / unlinked message. */
 function LinkBar({
   link,
+  suggested,
   needsConnect,
 }: {
   link?: EntityLink;
+  suggested?: EntityLink;
   needsConnect: boolean;
 }) {
   if (link) return <LinkHeader link={link} />;
@@ -33,6 +36,13 @@ function LinkBar({
   return (
     <span data-testid="cs-link-bar">
       This component is not linked to a Checkstack system
+      {suggested ? (
+        <>
+          {'. Suggested: '}
+          <strong>{suggested.systemName}</strong>
+          {' (accept it in the Checkstack link review)'}
+        </>
+      ) : null}
     </span>
   );
 }
@@ -105,7 +115,8 @@ export function EntityCheckstackTab() {
   });
   const { links } = useEntityLinks({ entityRef, environment, refreshKey });
 
-  const primaryLink = links[0];
+  // A suggestion is not a link: only an applied link is stated and opened.
+  const { applied: primaryLink, suggested } = linkBarModel({ links });
   const openUrl = primaryLink
     ? `${api.baseUrl.replace(/\/$/, '')}/systems/${primaryLink.systemId}`
     : undefined;
@@ -115,6 +126,7 @@ export function EntityCheckstackTab() {
       <div className={styles.linkBar}>
         <LinkBar
           link={primaryLink}
+          suggested={suggested}
           needsConnect={surface.status === 'needs-connect'}
         />
         <span className={styles.linkBarSpacer} />
