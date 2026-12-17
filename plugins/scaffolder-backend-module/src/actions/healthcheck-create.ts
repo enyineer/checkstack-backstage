@@ -1,0 +1,159 @@
+import { createTemplateAction } from '@backstage/plugin-scaffolder-node';
+
+import {
+  createAndAssignCheck,
+  getSystem,
+  listStrategyIds,
+  listSystemChecks,
+} from '../checkstack';
+import { CheckstackActionError } from '../client';
+import { DRY_RUN_SYSTEM_ID, example, type ActionDeps } from './shared';
+
+export const HEALTHCHECK_CREATE_ACTION_ID = 'checkstack:healthcheck:create';
+
+/**
+ * `checkstack:healthcheck:create`: create a health check and attach it to a
+ * system.
+ *
+ * Idempotent on (system, check name): when the system already has a check with
+ * that name the step reports it and changes nothing (it never updates an
+ * existing check). The strategy id is validated first against the strategies
+ * Checkstack lists, so a typo names the valid ids instead of failing late.
+ */
+export const createHealthcheckCreateAction = ({ caller }: ActionDeps) =>
+  createTemplateAction({
+    id: HEALTHCHECK_CREATE_ACTION_ID,
+    description:
+      'Creates a health check and attaches it to a Checkstack system, as the person who started the template. A check with the same name on the system is left as it is. Safe to run again.',
+    supportsDryRun: true,
+    examples: [
+      example({
+        description: 'Add an HTTP check to the system the previous step created',
+        action: HEALTHCHECK_CREATE_ACTION_ID,
+        id: 'check',
+        input: {
+          systemId: '${{ steps.system.output.systemId }}',
+          name: '${{ parameters.name }} health endpoint',
+          strategyId: 'healthcheck-http.http',
+          config: { url: 'https://${{ parameters.name }}.example.com/healthz', method: 'GET', timeout: 5000 },
+          intervalSeconds: 60,
+        },
+      }),
+      example({
+        description: 'Add a TCP check every five minutes',
+        action: HEALTHCHECK_CREATE_ACTION_ID,
+        id: 'check',
+        input: {
+          systemId: '${{ steps.system.output.systemId }}',
+          name: 'Database port',
+          strategyId: 'healthcheck-tcp.tcp',
+          config: { host: 'db.example.com', port: 5432 },
+          intervalSeconds: 300,
+        },
+      }),
+    ],
+    schema: {
+      input: {
+        systemId: z =>
+          z.string().min(1).describe('The Checkstack system to attach the check to, e.g. the output of checkstack:system:create.'),
+        name: z =>
+          z.string().min(1).max(200).describe('The check name. With the system it is the idempotency key.'),
+        strategyId: z =>
+          z
+            .string()
+            .min(1)
+            .describe('The health-check strategy, e.g. `healthcheck-http.http`. See Checkstack > Health checks for the list.'),
+        config: z =>
+          z
+            .record(z.string(), z.unknown())
+            .default({})
+            .describe('The strategy configuration (the strategy documents its fields).'),
+        intervalSeconds: z =>
+          z
+            .number()
+            .int()
+            .min(1)
+            .max(2592000)
+            .default(60)
+            .describe('How often the check runs, in seconds (1 to 30 days). Default 60.'),
+        enabled: z =>
+          z.boolean().default(true).describe('Whether the check runs on the system. Default true.'),
+        collectors: z =>
+          z
+            .array(z.record(z.string(), z.unknown()))
+            .default([])
+            .describe('Optional collectors that extend the strategy, as Checkstack defines them.'),
+      },
+      output: {
+        healthCheckId: z => z.string().describe('The health check (configuration) id; a placeholder in a dry run.'),
+        created: z => z.boolean().describe('True when this run created the check, false when the system already had one with that name.'),
+        systemId: z => z.string().describe('The system the check is attached to.'),
+      },
+    },
+    async handler(ctx) {
+      const credentials = await ctx.getInitiatorCredentials();
+      const { systemId, name, strategyId, config, intervalSeconds, enabled, collectors } = ctx.input;
+
+      if (systemId === DRY_RUN_SYSTEM_ID && ctx.isDryRun) {
+        // The previous step was a dry run that would have created the system.
+        const strategies = await listStrategyIds({ caller, credentials });
+        assertStrategy({ strategyId, strategies });
+        ctx.logger.info(`Dry run: would create the health check "${name}" on a new system`);
+        ctx.output('healthCheckId', DRY_RUN_SYSTEM_ID);
+        ctx.output('created', false);
+        ctx.output('systemId', systemId);
+        return;
+      }
+
+      const system = await getSystem({ caller, credentials, systemId });
+      const strategies = await listStrategyIds({ caller, credentials });
+      assertStrategy({ strategyId, strategies });
+
+      const existing = (await listSystemChecks({ caller, credentials, systemId })).find(
+        check => check.configurationName.trim().toLowerCase() === name.trim().toLowerCase(),
+      );
+      if (existing) {
+        ctx.logger.info(
+          `"${system.name}" already has a health check named "${name}" (${existing.configurationId}); leaving it as it is`,
+        );
+        ctx.output('healthCheckId', existing.configurationId);
+        ctx.output('created', false);
+        ctx.output('systemId', system.id);
+        return;
+      }
+
+      if (ctx.isDryRun) {
+        ctx.logger.info(`Dry run: would create the health check "${name}" on "${system.name}"`);
+        ctx.output('healthCheckId', DRY_RUN_SYSTEM_ID);
+        ctx.output('created', false);
+        ctx.output('systemId', system.id);
+        return;
+      }
+
+      const created = await createAndAssignCheck({
+        caller,
+        credentials,
+        systemId: system.id,
+        enabled,
+        configuration: { name, strategyId, config, intervalSeconds, collectors },
+      });
+      ctx.logger.info(`Created the health check "${created.name}" (${created.id}) on "${system.name}"`);
+      ctx.output('healthCheckId', created.id);
+      ctx.output('created', true);
+      ctx.output('systemId', system.id);
+    },
+  });
+
+function assertStrategy({
+  strategyId,
+  strategies,
+}: {
+  strategyId: string;
+  strategies: string[];
+}): void {
+  if (strategies.includes(strategyId)) return;
+  throw new CheckstackActionError({
+    code: 'checkstack-error',
+    message: `Unknown health-check strategy "${strategyId}". Available: ${strategies.join(', ')}.`,
+  });
+}
