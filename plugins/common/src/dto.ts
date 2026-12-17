@@ -30,6 +30,25 @@ export const widgetAppliesToSchema = z.object({
 });
 export type WidgetAppliesTo = z.infer<typeof widgetAppliesToSchema>;
 
+/**
+ * Whose data a widget serves. `viewer` (the default) is the viewer's own or the
+ * entity's linked systems; `instance` is every system the viewer may read in
+ * the whole Checkstack instance (Checkstack 1.0.0-rc.12 and later).
+ */
+export const WIDGET_SCOPES = ['viewer', 'instance'] as const;
+export const widgetScopeSchema = z.enum(WIDGET_SCOPES);
+export type WidgetScope = z.infer<typeof widgetScopeSchema>;
+
+/**
+ * A filter an instance-scope widget narrows its systems with. It can only
+ * narrow what the viewer may already read, never widen it.
+ */
+export const widgetFilterSchema = z.object({
+  groupId: z.string().min(1).max(128).optional(),
+  mineOnly: z.boolean().optional(),
+});
+export type WidgetFilter = z.infer<typeof widgetFilterSchema>;
+
 /** A widget a plugin contributes to the embed platform. */
 export const widgetDeclarationSchema = z.object({
   id: z.string().min(1).max(WIDGET_DATA_LIMITS.maxIdLength),
@@ -37,6 +56,7 @@ export const widgetDeclarationSchema = z.object({
   title: z.string().min(1).max(WIDGET_DATA_LIMITS.maxLabelLength),
   description: z.string().min(1).max(WIDGET_DATA_LIMITS.maxTextLength).optional(),
   appliesTo: widgetAppliesToSchema,
+  scope: widgetScopeSchema.optional(),
   layout: widgetLayoutSchema,
 });
 export type WidgetDeclaration = z.infer<typeof widgetDeclarationSchema>;
@@ -107,6 +127,7 @@ export const resolveWidgetDataInputSchema = z.object({
   widgetId: z.string().min(1).max(WIDGET_DATA_LIMITS.maxIdLength),
   entityRef: z.string().min(1).max(WIDGET_DATA_LIMITS.maxPathLength),
   environment: widgetEnvironmentSchema,
+  filter: widgetFilterSchema.optional(),
 });
 export type ResolveWidgetDataInput = z.infer<
   typeof resolveWidgetDataInputSchema
