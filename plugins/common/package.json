@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/backstage-plugin-common",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shared Checkstack Backstage plugin contracts: the vendored widget layout JSON Schema, the matching zod types, the annotations, entity refs and OAuth registration constants.",
   "license": "Elastic-2.0",
   "repository": {

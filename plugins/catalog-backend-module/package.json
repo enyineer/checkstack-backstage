@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/backstage-plugin-catalog-backend-module",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Checkstack catalog backend module for Backstage: a catalog processor that reads the checkstack.dev/system-id and checkstack.dev/import annotations and makes no external calls.",
   "license": "Elastic-2.0",
   "repository": {
@@ -29,7 +29,7 @@
     "@backstage/backend-plugin-api": "^1.12.0",
     "@backstage/catalog-model": "^1.10.3",
     "@backstage/plugin-catalog-node": "^3.0.0",
-    "@checkstack/backstage-plugin-common": "0.1.0",
+    "@checkstack/backstage-plugin-common": "0.2.0",
     "zod": "^4.2.1"
   },
   "devDependencies": {

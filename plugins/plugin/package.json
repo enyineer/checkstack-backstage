@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/backstage-plugin",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Checkstack frontend plugin for Backstage (New Frontend System): the entity tab, the status card, home page widgets, the setup checker, the Connect Checkstack flow, the link review view and the BUI-only widget renderer.",
   "license": "Elastic-2.0",
   "repository": {
@@ -35,7 +35,7 @@
     "@backstage/plugin-catalog-react": "^4.0.0",
     "@backstage/plugin-home-react": "^0.1.44",
     "@backstage/ui": "^0.20.0",
-    "@checkstack/backstage-plugin-common": "0.1.0",
+    "@checkstack/backstage-plugin-common": "0.2.0",
     "@remixicon/react": "^4.6.0",
     "zod": "^4.2.1"
   },
