@@ -63,6 +63,12 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 # zizmor: ignore[artipacked] changesets/action pushes the Version Packages branch and tags
         with:
           fetch-depth: 0
+          # The repository does not let GITHUB_TOKEN open pull requests, and
+          # pushes made with GITHUB_TOKEN start no workflows. RELEASE_BOT_TOKEN
+          # (a fine-grained token: contents, pull requests and workflows write
+          # on this repository) pushes the Version Packages branch so its PR
+          # gets CI. Falls back to GITHUB_TOKEN when the secret is missing.
+          token: ${{ secrets.RELEASE_BOT_TOKEN || secrets.GITHUB_TOKEN }}
 
       # No dependency cache in a publishing job: a cache entry written by a
       # pull request run must never be restored where the npm token lives.
@@ -86,6 +92,7 @@ jobs:
           publish: yarn release
           createGithubReleases: true
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Opens and updates the Version Packages PR (see the checkout step).
+          GITHUB_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN || secrets.GITHUB_TOKEN }}
           YARN_NPM_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           YARN_NPM_PUBLISH_PROVENANCE: "true"
