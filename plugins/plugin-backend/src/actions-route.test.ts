@@ -40,7 +40,12 @@ const baseConfig: CheckstackConfig = {
 };
 
 const READ_ONLY = ['openid', 'checkstack:read', 'checkstack:write:none'];
-const WRITER = [...READ_ONLY, 'catalog.system.manage', 'healthcheck.healthcheck.manage'];
+const WRITER = [
+  ...READ_ONLY,
+  'catalog.system.manage',
+  'catalog.environment.manage',
+  'healthcheck.healthcheck.manage',
+];
 
 interface Seen {
   url: string;

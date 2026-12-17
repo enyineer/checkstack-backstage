@@ -77,17 +77,9 @@ export function fakeCheckstack(): FakeCheckstack {
             system.name.toLowerCase().includes(String(input.query ?? '').toLowerCase()),
           ),
         };
-      case 'catalog.getSystem': {
-        const system = state.systems.find(candidate => candidate.id === systemId);
-        if (!system) {
-          throw new CheckstackActionError({
-            code: 'checkstack-error',
-            status: 404,
-            message: 'System not found',
-          });
-        }
-        return system;
-      }
+      case 'catalog.getSystem':
+        // Checkstack answers null (not an error) for a missing or unreadable system.
+        return state.systems.find(candidate => candidate.id === systemId) ?? null;
       case 'catalog.createSystem': {
         if (state.systems.some(system => system.name === input.name)) {
           throw new CheckstackActionError({

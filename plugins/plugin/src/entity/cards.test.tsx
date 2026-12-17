@@ -236,6 +236,19 @@ describe('slo card', () => {
     expect(screen.getByTestId('cs-slo-verdict')).toHaveTextContent('Within budget');
   });
 
+  it('shows the empty state for a system with no objective (a null budget)', async () => {
+    renderCard({
+      Card: EntitySloCard,
+      options: {
+        data: { 'slo.budget': { remainingPercent: null, items: [] } },
+      },
+    });
+    expect(await screen.findByTestId('cs-empty')).toHaveTextContent(
+      'No objective is defined for the linked systems.',
+    );
+    expect(screen.queryByTestId('cs-slo-remaining')).not.toBeInTheDocument();
+  });
+
   it('tones a nearly spent budget as danger', async () => {
     const { container } = renderCard({
       Card: EntitySloCard,

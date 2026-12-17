@@ -67,14 +67,17 @@ export const BACKSTAGE_OAUTH_LINK_MANAGE_SCOPE = 'catalog.system.manage';
 
 /**
  * The access rules the scaffolder actions need on top of the read-only set:
- * creating a system and attaching it to groups, environments and links
- * (`catalog.system.manage`) and creating a health check on it
- * (`healthcheck.healthcheck.manage`). Like the link-management rule, these are
+ * creating a system and attaching it to groups and links
+ * (`catalog.system.manage`), attaching it to environments
+ * (`catalog.environment.manage`: a rule-scoped token does not get the
+ * "manage the parent system" path Checkstack allows a full session) and
+ * creating a health check on it (`healthcheck.healthcheck.manage`). Like the link-management rule, these are
  * Checkstack access-rule scopes, never the broad `checkstack:write` bundle, and
  * Checkstack still applies the template runner's own access to every call.
  */
 export const BACKSTAGE_OAUTH_SCAFFOLDER_SCOPES = [
   'catalog.system.manage',
+  'catalog.environment.manage',
   'healthcheck.healthcheck.manage',
 ] as const;
 

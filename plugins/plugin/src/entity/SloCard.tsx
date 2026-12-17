@@ -54,6 +54,19 @@ function SloCardView({
             onRetry={reload}
           >
             {data => {
+              if (data.remainingPercent === null) {
+                const widget = state.widgets[SLO_ID];
+                const text =
+                  widget?.kind === 'ready'
+                    ? (widget.descriptor.layout.empty?.text ??
+                      'No objective is defined for the linked systems.')
+                    : 'No objective is defined for the linked systems.';
+                return (
+                  <span className={cards.muted} data-testid="cs-empty">
+                    {text}
+                  </span>
+                );
+              }
               const remaining = Math.max(0, Math.min(100, data.remainingPercent));
               const tone = toneOfBudget({ remainingPercent: remaining });
               const verdict = data.items[0];

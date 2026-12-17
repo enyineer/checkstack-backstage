@@ -32,10 +32,12 @@ export async function registerBackstageClient({
   baseUrl,
   redirectBase,
   manageLinks,
+  scaffolderActions = false,
 }: {
   baseUrl: string;
   redirectBase: string;
   manageLinks: boolean;
+  scaffolderActions?: boolean;
 }) {
   const redirectUri = `${redirectBase}${BACKSTAGE_OAUTH_REDIRECT_PATH}`;
   const result = await registerClient({
@@ -43,6 +45,7 @@ export async function registerBackstageClient({
     baseUrl,
     redirectUri,
     manageLinks,
+    scaffolderActions,
   });
   return { client: result.client, redirectUri };
 }
@@ -54,12 +57,14 @@ export async function connectViewer({
   client,
   redirectUri,
   manageLinks,
+  scaffolderActions = false,
 }: {
   baseUrl: string;
   sessionCookie: string;
   client: { clientId: string; clientSecret: string };
   redirectUri: string;
   manageLinks: boolean;
+  scaffolderActions?: boolean;
 }): Promise<ConnectedViewer> {
   const { verifier, challenge } = createPkcePair();
   const state = createState();
@@ -70,10 +75,11 @@ export async function connectViewer({
     state,
     codeChallenge: challenge,
     manageLinks,
+    scaffolderActions,
   });
   const requestedScope =
     new URL(authorizationUrl).searchParams.get('scope') ??
-    backstageOauthScopes({ manageLinks }).join(' ');
+    backstageOauthScopes({ manageLinks, scaffolderActions }).join(' ');
 
   const authorize = await fetch(authorizationUrl, {
     redirect: 'manual',

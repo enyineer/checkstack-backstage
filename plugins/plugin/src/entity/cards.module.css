@@ -258,7 +258,8 @@
   height: 0.75rem;
   width: 100%;
   border-radius: var(--bui-radius-full);
-  background: var(--bui-bg-neutral-3);
+  background: var(--bui-bg-neutral-2);
+  border: 1px solid var(--bui-border-2);
   overflow: hidden;
 }
 .meterFill {

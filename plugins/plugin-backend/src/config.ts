@@ -38,8 +38,9 @@ export interface CheckstackConfig {
   /**
    * Let the scaffolder module's actions call Checkstack AS the template runner.
    * Off by default: the connection is then read-only. When on, the connection
-   * also requests exactly the two rules the actions need
-   * (`catalog.system.manage`, `healthcheck.healthcheck.manage`), and the
+   * also requests exactly the three rules the actions need
+   * (`catalog.system.manage`, `catalog.environment.manage`,
+   * `healthcheck.healthcheck.manage`), and the
    * `/actions/call` route is served; Checkstack still applies the runner's own
    * access to every call.
    */

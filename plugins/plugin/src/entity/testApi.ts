@@ -115,6 +115,8 @@ export interface ScriptedApiOptions {
   denied?: string[];
   /** Fail the connection read itself. */
   connectionError?: string;
+  /** Never answer the connection read, so the card stays in its loading state. */
+  hang?: boolean;
 }
 
 /** A scripted API that counts its calls. */
@@ -129,6 +131,7 @@ export function scriptedApi(options: ScriptedApiOptions = {}): CheckstackApi & {
     failing = [],
     denied = [],
     connectionError,
+    hang = false,
   } = options;
   const calls: Record<string, number> = {};
   const count = (name: string) => {
@@ -142,6 +145,7 @@ export function scriptedApi(options: ScriptedApiOptions = {}): CheckstackApi & {
     baseUrl: 'https://checkstack.example.com',
     async getConnection() {
       count('getConnection');
+      if (hang) return new Promise<never>(() => {});
       if (connectionError) throw new Error(connectionError);
       return { connected, userRef: 'user:default/alex' };
     },

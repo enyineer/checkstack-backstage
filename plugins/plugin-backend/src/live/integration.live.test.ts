@@ -1,5 +1,12 @@
 import {
   CHECKSTACK_WIDGET_IDS,
+  SECTION_WIDGET_IDS,
+  healthChecksDataSchema,
+  healthSummaryDataSchema,
+  incidentsDataSchema,
+  maintenanceDataSchema,
+  problemsDataSchema,
+  sloDataSchema,
   type EntityLink,
   type LinkReview,
   type WidgetDescriptor,
@@ -212,6 +219,94 @@ describeLive('plugin against a live Checkstack', () => {
       },
       60_000,
     );
+
+    // The entity cards render these payloads with their own shapes. A Checkstack
+    // release that changes one fails here, before it fails in a browser.
+    describe('entity cards', () => {
+      const cardSchemas = {
+        'healthcheck.healthSection': healthSummaryDataSchema,
+        'healthcheck.checks': healthChecksDataSchema,
+        'problems.openSection': problemsDataSchema,
+        'incident.open': incidentsDataSchema,
+        'maintenance.forEntity': maintenanceDataSchema,
+        'slo.budget': sloDataSchema,
+      } as const;
+
+      const readCard = async ({
+        entityRef,
+        widgetId,
+      }: {
+        entityRef: string;
+        widgetId: keyof typeof cardSchemas;
+      }) => {
+        const envelope = await embed.resolveWidgetData({
+          accessToken: readOnly.tokens.accessToken,
+          input: { widgetId, entityRef, environment: 'production' },
+        });
+        return cardSchemas[widgetId].safeParse(envelope.data);
+      };
+
+      it('names every widget the cards read, and the schemas cover them all', () => {
+        const ids = Object.values(SECTION_WIDGET_IDS).flat();
+        expect(ids.sort()).toEqual(Object.keys(cardSchemas).sort());
+        for (const id of ids) {
+          expect(CHECKSTACK_WIDGET_IDS['entity-section']).toContain(id);
+        }
+      });
+
+      it('parses every card payload of a system with data in every section', async () => {
+        for (const widgetId of Object.keys(cardSchemas) as Array<keyof typeof cardSchemas>) {
+          const parsed = await readCard({ entityRef: ENTITY_REF, widgetId });
+          expect({ widgetId, ok: parsed.success }).toEqual({ widgetId, ok: true });
+        }
+        const incidents = incidentsDataSchema.parse(
+          (
+            await embed.resolveWidgetData({
+              accessToken: readOnly.tokens.accessToken,
+              input: { widgetId: 'incident.open', entityRef: ENTITY_REF, environment: 'production' },
+            })
+          ).data,
+        );
+        expect(incidents.incidents.map(incident => incident.title)).toContain(
+          'Contract suite incident',
+        );
+        const maintenance = maintenanceDataSchema.parse(
+          (
+            await embed.resolveWidgetData({
+              accessToken: readOnly.tokens.accessToken,
+              input: { widgetId: 'maintenance.forEntity', entityRef: ENTITY_REF, environment: 'production' },
+            })
+          ).data,
+        );
+        expect(maintenance.windows.map(window => window.title)).toContain(
+          'Contract suite maintenance',
+        );
+      }, 60_000);
+
+      it('parses the payload of every card widget Checkstack serves for a quiet system', async () => {
+        const served = (
+          await resolveSurface({ surface: 'entity-section', entityRef: IMPORTED_REF })
+        ).map(descriptor => descriptor.id);
+        const known = served.filter(
+          (id): id is keyof typeof cardSchemas => id in cardSchemas,
+        );
+        expect(known.length).toBeGreaterThan(0);
+        for (const widgetId of known) {
+          const parsed = await readCard({ entityRef: IMPORTED_REF, widgetId });
+          expect({ widgetId, ok: parsed.success }).toEqual({ widgetId, ok: true });
+        }
+        expect(known).toContain('problems.openSection');
+        const problems = problemsDataSchema.parse(
+          (
+            await embed.resolveWidgetData({
+              accessToken: readOnly.tokens.accessToken,
+              input: { widgetId: 'problems.openSection', entityRef: IMPORTED_REF, environment: 'production' },
+            })
+          ).data,
+        );
+        expect(problems.open).toBe(0);
+      }, 60_000);
+    });
 
     it('links the annotated and the imported entity', async () => {
       const resolved: EntityLink[] = await waitFor({

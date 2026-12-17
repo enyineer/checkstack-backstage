@@ -69,3 +69,9 @@ body {
   color: var(--bui-fg-secondary);
   font-size: var(--bui-font-size-2);
 }
+.cardRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: var(--bui-space-4);
+  align-items: start;
+}

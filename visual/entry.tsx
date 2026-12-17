@@ -19,6 +19,16 @@ import { LinkReviewView } from '../plugins/plugin/src/surfaces/LinkReviewView';
 import { PersonalConnection } from '../plugins/plugin/src/surfaces/PersonalConnection';
 import { SetupCheckerPage } from '../plugins/plugin/src/surfaces/SetupCheckerPage';
 import { WidgetBody } from '../plugins/plugin/src/surfaces/WidgetCard';
+import { EntityHealthCard } from '../plugins/plugin/src/entity/HealthCard';
+import { EntityIncidentsCard } from '../plugins/plugin/src/entity/IncidentsCard';
+import { EntityProblemsCard } from '../plugins/plugin/src/entity/ProblemsCard';
+import { EntitySloCard } from '../plugins/plugin/src/entity/SloCard';
+import {
+  NOW as CARD_NOW,
+  quietData,
+  scriptedApi,
+  type ScriptedApiOptions,
+} from '../plugins/plugin/src/entity/testApi';
 import { WidgetRenderer } from '../plugins/plugin/src/renderer/WidgetRenderer';
 import {
   BarChart,
@@ -264,6 +274,37 @@ const apiHolder: ApiHolder = {
   },
 };
 
+type CardName = 'health' | 'problems' | 'incidents' | 'slo';
+
+/** The Checkstack cards against a scripted Checkstack (the entity-card tests' API). */
+function CardsApi({
+  options,
+  children,
+}: {
+  options: ScriptedApiOptions;
+  children: ReactNode;
+}) {
+  const scripted = scriptedApi(options);
+  const holder: ApiHolder = {
+    get: <T,>(ref: ApiRef<T>): T | undefined =>
+      ref.id === checkstackApiRef.id ? (scripted as unknown as T) : apiHolder.get(ref),
+  };
+  return <ApiProvider apis={holder}>{children}</ApiProvider>;
+}
+
+function CardRow({ only }: { only?: CardName[] }) {
+  const show = (name: CardName) => !only || only.includes(name);
+  const props = { entityRef: 'component:default/checkout-api', now: CARD_NOW };
+  return (
+    <div className="cardRow">
+      {show('health') ? <EntityHealthCard {...props} /> : null}
+      {show('problems') ? <EntityProblemsCard {...props} /> : null}
+      {show('incidents') ? <EntityIncidentsCard {...props} /> : null}
+      {show('slo') ? <EntitySloCard {...props} /> : null}
+    </div>
+  );
+}
+
 function Gallery() {
   const descriptor = entityWidgets[0];
   return (
@@ -302,9 +343,61 @@ function Gallery() {
         </Shot>
 
         <Shot name="entity-tab">
-          <EntityProvider entity={entity}>
-            <EntityCheckstackTab />
-          </EntityProvider>
+          <CardsApi options={{}}>
+            <EntityProvider entity={entity}>
+              <EntityCheckstackTab />
+            </EntityProvider>
+          </CardsApi>
+        </Shot>
+
+        <Shot name="entity-cards">
+          <CardsApi options={{}}>
+            <CardRow />
+          </CardsApi>
+        </Shot>
+
+        <Shot name="entity-cards-quiet">
+          <CardsApi options={{ data: quietData }}>
+            <CardRow />
+          </CardsApi>
+        </Shot>
+
+        <Shot name="entity-cards-not-linked">
+          <CardsApi options={{ links: [] }}>
+            <CardRow only={['health', 'problems']} />
+          </CardsApi>
+        </Shot>
+
+        <Shot name="entity-cards-needs-connect">
+          <CardsApi options={{ connected: false }}>
+            <CardRow only={['health']} />
+          </CardsApi>
+        </Shot>
+
+        <Shot name="entity-cards-error">
+          <CardsApi
+            options={{
+              failing: ['problems.openSection', 'healthcheck.checks', 'slo.budget'],
+            }}
+          >
+            <CardRow />
+          </CardsApi>
+        </Shot>
+
+        <Shot name="entity-cards-loading">
+          <CardsApi options={{ hang: true }}>
+            <CardRow only={['health', 'slo']} />
+          </CardsApi>
+        </Shot>
+
+        <Shot name="entity-cards-denied">
+          <div className="deniedNote">
+            a viewer who may read nothing sees no card (nothing renders between the notes)
+            <CardsApi options={{ served: [] }}>
+              <CardRow />
+            </CardsApi>
+            end of the denied row
+          </div>
         </Shot>
 
         <Shot name="entity-card">

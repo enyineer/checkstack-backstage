@@ -30,10 +30,11 @@ describe('scopesAllowLinkManagement', () => {
 });
 
 describe('scaffolder action scopes', () => {
-  it('adds exactly the two access rules, once, on top of the read-only set', () => {
+  it('adds exactly the three access rules, once, on top of the read-only set', () => {
     expect(backstageOauthScopes({ manageLinks: false, scaffolderActions: true })).toEqual([
       ...BACKSTAGE_OAUTH_SCOPES,
       'catalog.system.manage',
+      'catalog.environment.manage',
       'healthcheck.healthcheck.manage',
     ]);
     // `catalog.system.manage` is shared with link management and is not repeated.
@@ -46,10 +47,14 @@ describe('scaffolder action scopes', () => {
     expect(backstageOauthScopes({ manageLinks: false })).toEqual([...BACKSTAGE_OAUTH_SCOPES]);
   });
 
-  it('is allowed only with both rules or the full write bundle', () => {
+  it('is allowed only with every rule or the full write bundle', () => {
     expect(
       scopesAllowScaffolderActions({
-        scopes: ['catalog.system.manage', 'healthcheck.healthcheck.manage'],
+        scopes: [
+          'catalog.system.manage',
+          'catalog.environment.manage',
+          'healthcheck.healthcheck.manage',
+        ],
       }),
     ).toBe(true);
     expect(scopesAllowScaffolderActions({ scopes: ['checkstack:write'] })).toBe(true);

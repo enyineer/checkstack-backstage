@@ -84,7 +84,7 @@ export function SectionCard({
             {icon}
           </span>
           <div className={styles.headerText}>
-            <Text variant="title-small" weight="bold">
+            <Text variant="title-x-small" weight="bold">
               {title}
             </Text>
             {link ? (

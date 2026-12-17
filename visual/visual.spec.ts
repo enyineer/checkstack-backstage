@@ -24,7 +24,7 @@ test('every element and every surface, light and dark', async ({ page }) => {
   const shots = page.locator('[data-shot]');
   await expect(shots.first()).toBeVisible();
   const count = await shots.count();
-  expect(count).toBeGreaterThanOrEqual(20);
+  expect(count).toBeGreaterThanOrEqual(34);
 
   if (shotsDir) {
     mkdirSync(shotsDir, { recursive: true });
@@ -56,6 +56,28 @@ test('every element and every surface, light and dark', async ({ page }) => {
   // The denied state renders nothing at all.
   const denied = page.locator('[data-shot="states-light"] .deniedNote > div');
   await expect(denied).toHaveCount(0);
+
+  // The Checkstack cards: every section renders, in its own shape, and each
+  // outcome that is not data stays distinct (never an empty card on a failure).
+  const section = (shot: string, name: string) =>
+    page.locator(`[data-shot="${shot}-light"] [data-section="${name}"]`);
+  for (const name of ['health', 'problems', 'incidents', 'slo']) {
+    await expect(section('entity-cards', name)).toHaveCount(1);
+    await expect(section('entity-cards-error', name)).toHaveAttribute('data-state', /ready|error/);
+  }
+  await expect(page.locator('[data-shot="entity-cards-error-light"] [data-testid="cs-error"]').first()).toBeVisible();
+  await expect(
+    page.locator('[data-shot="entity-cards-not-linked-light"] [data-testid="cs-not-linked"]'),
+  ).toHaveCount(2);
+  await expect(
+    page.locator('[data-shot="entity-cards-needs-connect-light"] [data-testid="cs-connect"]'),
+  ).toHaveCount(1);
+  await expect(
+    page.locator('[data-shot="entity-cards-quiet-light"] [data-testid="cs-empty"]'),
+  ).not.toHaveCount(0);
+  await expect(
+    page.locator('[data-shot="entity-cards-denied-light"] [data-section]'),
+  ).toHaveCount(0);
 
   expect(pageErrors).toEqual([]);
   if (shotsDir) {

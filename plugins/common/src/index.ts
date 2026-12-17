@@ -227,3 +227,19 @@ export {
   type ActionError,
   type ActionProcedure,
 } from './actions';
+export {
+  SECTION_WIDGET_IDS,
+  healthChecksDataSchema,
+  healthSummaryDataSchema,
+  incidentsDataSchema,
+  maintenanceDataSchema,
+  parseSectionData,
+  problemsDataSchema,
+  sloDataSchema,
+  type HealthChecksData,
+  type HealthSummaryData,
+  type IncidentsData,
+  type MaintenanceData,
+  type ProblemsData,
+  type SloData,
+} from './section-data';

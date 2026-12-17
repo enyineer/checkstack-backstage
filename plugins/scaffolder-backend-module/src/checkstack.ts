@@ -42,25 +42,36 @@ export async function findSystemByName({
   return systems.find(system => sameName({ a: system.name, b: name }));
 }
 
-/** Read one system the runner may read; a clear error otherwise. */
+/**
+ * Read one system the runner may read. Checkstack answers `null` for a system
+ * that does not exist or that the caller may not read (it never says which), so
+ * the error says both.
+ */
 export async function getSystem({
   caller,
   credentials,
   systemId,
 }: Ctx & { systemId: string }): Promise<CheckstackSystem> {
+  const notFound = new CheckstackActionError({
+    code: 'checkstack-error',
+    message: `The Checkstack system ${systemId} was not found, or you may not read it.`,
+  });
   try {
-    return await caller.call({
+    const system = await caller.call({
       credentials,
       procedure: 'catalog.getSystem',
       input: { systemId },
-      schema: systemSchema,
+      schema: systemSchema.nullable(),
     });
+    if (!system) throw notFound;
+    return system;
   } catch (error) {
-    if (error instanceof CheckstackActionError && error.code === 'checkstack-error') {
+    // A malformed id is a validation error from Checkstack, not a denial.
+    if (error instanceof CheckstackActionError && error.code === 'checkstack-error' && error !== notFound) {
       throw new CheckstackActionError({
         code: error.code,
         status: error.status,
-        message: `The Checkstack system ${systemId} was not found, or you may not read it (${error.message}).`,
+        message: `${notFound.message} (${error.message})`,
       });
     }
     throw error;
