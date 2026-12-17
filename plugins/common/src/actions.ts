@@ -24,6 +24,7 @@ export const ACTION_PROCEDURES = [
   'catalog.addSystemLink',
   'catalog.addSystemToGroup',
   'catalog.createSystem',
+  'catalog.deleteSystem',
   'catalog.getSystem',
   'catalog.listEnvironments',
   'catalog.listGroups',
@@ -31,19 +32,47 @@ export const ACTION_PROCEDURES = [
   'catalog.listSystemGroups',
   'catalog.listSystemLinks',
   'catalog.listSystems',
+  'catalog.removeSystemFromGroup',
+  'catalog.removeSystemLink',
   'catalog.setSystemEnvironments',
+  'catalog.updateSystem',
+  'dependency.listSystemDependencies',
+  'healthcheck.associateSystem',
   'healthcheck.createAndAssign',
+  'healthcheck.deleteConfiguration',
+  'healthcheck.disassociateSystem',
+  'healthcheck.getConfiguration',
+  'healthcheck.getConfigurationAssignments',
   'healthcheck.getStrategies',
   'healthcheck.getSystemAssociations',
+  'healthcheck.updateConfiguration',
+  'incident.getIncidentsForSystem',
+  'maintenance.getMaintenancesForSystem',
+  'slo.getObjectivesForSystem',
 ] as const;
 
-/** The procedures that change Checkstack (they need the scaffolder rules). */
+/**
+ * The procedures that change Checkstack (they need the scaffolder rules).
+ *
+ * Deletes and removals are here too: `catalog.deleteSystem`,
+ * `healthcheck.deleteConfiguration`, `healthcheck.disassociateSystem`,
+ * `catalog.removeSystemFromGroup` and `catalog.removeSystemLink` all pass the
+ * same three rules as the writes before them (no new scope).
+ */
 export const ACTION_WRITE_PROCEDURES: readonly (typeof ACTION_PROCEDURES)[number][] = [
   'catalog.addSystemLink',
   'catalog.addSystemToGroup',
   'catalog.createSystem',
+  'catalog.deleteSystem',
+  'catalog.removeSystemFromGroup',
+  'catalog.removeSystemLink',
   'catalog.setSystemEnvironments',
+  'catalog.updateSystem',
+  'healthcheck.associateSystem',
   'healthcheck.createAndAssign',
+  'healthcheck.deleteConfiguration',
+  'healthcheck.disassociateSystem',
+  'healthcheck.updateConfiguration',
 ];
 
 export const actionProcedureSchema = z.enum(ACTION_PROCEDURES);

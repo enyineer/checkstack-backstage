@@ -4,7 +4,11 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 
-import { ACTIONS_CALL_PATH } from '@checkstack/backstage-plugin-common';
+import {
+  ACTIONS_CALL_PATH,
+  ACTION_PROCEDURES,
+  ACTION_WRITE_PROCEDURES,
+} from '@checkstack/backstage-plugin-common';
 import express from 'express';
 import knexFactory from 'knex';
 import type { Knex } from 'knex';
@@ -229,11 +233,97 @@ describe('POST /actions/call', () => {
   it('refuses a procedure that is not on the allow-list', async () => {
     await start({ config: baseConfig });
     await saveTokens({ user: 'user:default/jane', scopes: WRITER });
-    for (const procedure of ['catalog.deleteSystem', 'auth.deleteUser', 'secrets.listSecrets']) {
+    // Neighbours of the allowed edit and delete procedures stay out: groups,
+    // environments, other health-check writes, auth and secrets.
+    for (const procedure of [
+      'catalog.deleteGroup',
+      'catalog.updateGroup',
+      'catalog.deleteEnvironment',
+      'catalog.updateEnvironment',
+      'catalog.updateSystemLink',
+      'healthcheck.pauseConfiguration',
+      'healthcheck.createConfiguration',
+      'auth.deleteUser',
+      'secrets.listSecrets',
+    ]) {
       const response = await call({ body: { procedure, input: {} } });
       expect(response.status).toBe(400);
     }
     expect(seen).toEqual([]);
+  });
+
+  describe('the edit and delete procedures', () => {
+    const EDIT_AND_DELETE = [
+      'catalog.updateSystem',
+      'catalog.deleteSystem',
+      'catalog.removeSystemFromGroup',
+      'catalog.removeSystemLink',
+      'healthcheck.updateConfiguration',
+      'healthcheck.deleteConfiguration',
+      'healthcheck.disassociateSystem',
+      'healthcheck.associateSystem',
+    ] as const;
+
+    it('are all allow-listed writes, so they need the scaffolder rules and no new scope', () => {
+      for (const procedure of EDIT_AND_DELETE) {
+        expect(ACTION_PROCEDURES).toContain(procedure);
+        expect(ACTION_WRITE_PROCEDURES).toContain(procedure);
+      }
+      // Every write is in the allow-list, and the writes are exactly the mutations.
+      for (const procedure of ACTION_WRITE_PROCEDURES) expect(ACTION_PROCEDURES).toContain(procedure);
+      expect(WRITER.filter(scope => scope.includes('.'))).toEqual([
+        'catalog.system.manage',
+        'catalog.environment.manage',
+        'healthcheck.healthcheck.manage',
+      ]);
+    });
+
+    it.each(EDIT_AND_DELETE)('%s is refused on a read-only connection, before Checkstack is called', async procedure => {
+      await start({ config: baseConfig });
+      await saveTokens({ user: 'user:default/jane', scopes: READ_ONLY });
+      const response = await call({ body: { procedure, input: { id: 'x' } } });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ code: 'missing-scope' });
+      expect(seen).toEqual([]);
+    });
+
+    it.each(EDIT_AND_DELETE)('%s is called as the runner with the runner\'s own token', async procedure => {
+      await start({ config: baseConfig });
+      await saveTokens({ user: 'user:default/jane', scopes: WRITER });
+      await saveTokens({ user: 'user:default/omar', scopes: WRITER });
+      const response = await call({
+        body: { procedure, input: { id: 'x' } },
+        principal: 'user:default/omar',
+      });
+      expect(response.status).toBe(200);
+      const [plugin, name] = procedure.split('.');
+      expect(seen).toEqual([
+        {
+          url: `https://checkstack.example.com/api/${plugin}/v1/${name}`,
+          authorization: 'Bearer access-user:default/omar',
+          body: { json: { id: 'x' } },
+        },
+      ]);
+    });
+
+    it('lets a read-only connection use every read the delete dry run needs', async () => {
+      await start({ config: baseConfig });
+      await saveTokens({ user: 'user:default/jane', scopes: READ_ONLY });
+      const reads = ACTION_PROCEDURES.filter(procedure => !ACTION_WRITE_PROCEDURES.includes(procedure));
+      expect(reads).toEqual(
+        expect.arrayContaining([
+          'healthcheck.getConfiguration',
+          'healthcheck.getConfigurationAssignments',
+          'slo.getObjectivesForSystem',
+          'incident.getIncidentsForSystem',
+          'dependency.listSystemDependencies',
+          'maintenance.getMaintenancesForSystem',
+        ]),
+      );
+      for (const procedure of reads) {
+        expect((await call({ body: { procedure, input: {} } })).status).toBe(200);
+      }
+    });
   });
 
   it('passes Checkstack\'s own message through for a refused call', async () => {
