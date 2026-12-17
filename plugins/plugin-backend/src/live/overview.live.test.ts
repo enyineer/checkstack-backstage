@@ -79,6 +79,7 @@ describeLive('instance overview against a live Checkstack', () => {
   let teamViewer: ConnectedViewer;
   let served: WidgetDescriptor[] = [];
   let groupId: string;
+  let sharedClient: Awaited<ReturnType<typeof registerBackstageClient>>;
 
   const read = async <S extends OverviewSectionName>({
     viewer,
@@ -208,20 +209,21 @@ describeLive('instance overview against a live Checkstack', () => {
       },
     });
 
-    const connect = async (cookie: string): Promise<ConnectedViewer> => {
-      const registered = await registerBackstageClient({
-        baseUrl: env.baseUrl,
-        redirectBase: env.redirectBase,
-        manageLinks: false,
-      });
-      return connectViewer({
+    // One registered client serves every viewer: Checkstack rate-limits DCR.
+    const registered = await registerBackstageClient({
+      baseUrl: env.baseUrl,
+      redirectBase: env.redirectBase,
+      manageLinks: false,
+    });
+    const connect = (cookie: string): Promise<ConnectedViewer> =>
+      connectViewer({
         baseUrl: env.baseUrl,
         sessionCookie: cookie,
         client: registered.client,
         redirectUri: registered.redirectUri,
         manageLinks: false,
       });
-    };
+    sharedClient = registered;
     adminViewer = await connect(admin.sessionCookie);
     teamViewer = await connect(teamCookie);
 
@@ -354,16 +356,11 @@ describeLive('instance overview against a live Checkstack', () => {
         procedure: 'updateUserRoles',
         input: { userId, roles: [role.id] },
       });
-      const registered = await registerBackstageClient({
-        baseUrl: env.baseUrl,
-        redirectBase: env.redirectBase,
-        manageLinks: false,
-      });
       const viewer = await connectViewer({
         baseUrl: env.baseUrl,
         sessionCookie: nobodyCookie,
-        client: registered.client,
-        redirectUri: registered.redirectUri,
+        client: sharedClient.client,
+        redirectUri: sharedClient.redirectUri,
         manageLinks: false,
       });
       await expect(read({ viewer, section: 'fleetHealth' })).rejects.toBeInstanceOf(
