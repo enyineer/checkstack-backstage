@@ -8,10 +8,18 @@ import {
   changesetPackages,
   gitReader,
   globToRegex,
+  isVersionPackagesBranch,
   uncoveredPackages,
 } from '../.github/scripts/changeset-coverage.mjs';
 
 describe('changeset coverage helpers', () => {
+  test('exempts only the changesets Version Packages branch', () => {
+    strictEqual(isVersionPackagesBranch('changeset-release/main'), true);
+    strictEqual(isVersionPackagesBranch('feat/changeset-release'), false);
+    strictEqual(isVersionPackagesBranch('main'), false);
+    strictEqual(isVersionPackagesBranch(undefined), false);
+  });
+
   test('matches single-segment and recursive globs', () => {
     strictEqual(globToRegex('*.md').test('README.md'), true);
     strictEqual(globToRegex('*.md').test('docs/a.md'), false);
