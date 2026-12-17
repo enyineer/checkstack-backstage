@@ -2,11 +2,11 @@ import {
   ApiBlueprint,
   PageBlueprint,
   coreExtensionData,
-  createExtensionDataRef,
   createExtensionInput,
   createFrontendPlugin,
   createRouteRef,
 } from '@backstage/frontend-plugin-api';
+import { RiHeartPulseLine } from '@remixicon/react';
 import type { ComponentType } from 'react';
 import {
   BACKSTAGE_ANNOTATION_IMPORT,
@@ -24,6 +24,16 @@ import { checkstackApiFactory } from './api/client';
 import type { EntityCardProps } from './entity/context';
 import { TabSections, type TabSection } from './entity/TabSections';
 import { HOME_WIDGETS, HomeWidgetContent } from './surfaces/HomeWidgets';
+import {
+  checkstackCardOrderDataRef,
+  checkstackOverviewWidthDataRef,
+} from './dataRefs';
+import { OverviewSectionBlueprint } from './overview/blueprint';
+import { BUILT_IN_OVERVIEW_SECTION_NAMES } from './overview/builtIn';
+import { filterFromConfig } from './overview/filter';
+import type { OverviewSectionProps } from './overview/shared';
+
+export { checkstackCardOrderDataRef, checkstackOverviewWidthDataRef };
 
 /**
  * The Checkstack plugin for the Backstage New Frontend System.
@@ -33,6 +43,8 @@ import { HOME_WIDGETS, HomeWidgetContent } from './surfaces/HomeWidgets';
  * - `entity-content` - the Checkstack tab on a catalog entity page;
  * - `entity-card` - the Checkstack status card;
  * - six `home.widget` extensions - the home page widgets;
+ * - the overview page at `/checkstack` and seven `overview-section` extensions
+ *   that attach to it (also available as seven home widgets);
  * - three pages - the setup checker, the link review view and the personal
  *   connection.
  *
@@ -40,18 +52,11 @@ import { HOME_WIDGETS, HomeWidgetContent } from './surfaces/HomeWidgets';
  * `no-restricted-imports` lint rule keep `@material-ui/*` and `@mui/*` out.
  */
 
-/**
- * The sort key of a Checkstack card inside the Checkstack tab (lower first).
- * An extension that attaches to the tab's `cards` input can provide it to be
- * placed among the Checkstack cards; the cards read it from `order` in config.
- */
-export const checkstackCardOrderDataRef = createExtensionDataRef<number>().with({
-  id: 'checkstack.card-order',
-});
 
 export const setupCheckerRouteRef = createRouteRef();
 export const linkReviewRouteRef = createRouteRef();
 export const personalConnectionRouteRef = createRouteRef();
+export const overviewRouteRef = createRouteRef();
 
 /** The id of the Checkstack tab extension; the cards attach to its `cards` input. */
 export const CHECKSTACK_TAB_ID = 'entity-content:checkstack/checkstack';
@@ -214,6 +219,162 @@ const homeWidgetExtensions = HOME_WIDGETS.map(entry =>
   }),
 );
 
+/**
+ * An overview section: one Checkstack instance widget as an extension that
+ * attaches to the overview page's `sections` input. Reorder or disable it in
+ * app-config, narrow it with `groupId` / `mineOnly`, or attach it somewhere
+ * else that takes `overview-section` data.
+ */
+const overviewSection = ({
+  name,
+  order,
+  width,
+  load,
+}: {
+  name: string;
+  order: number;
+  width?: 'half' | 'full';
+  load: () => Promise<ComponentType<OverviewSectionProps>>;
+}) =>
+  OverviewSectionBlueprint.make({
+    name,
+    params: {
+      order,
+      width,
+      loader: async ({ filter }) => {
+        const Section = await load();
+        return <Section filter={filter} />;
+      },
+    },
+  });
+
+interface OverviewSectionEntry {
+  name: (typeof BUILT_IN_OVERVIEW_SECTION_NAMES)[number];
+  homeTitle: string;
+  order: number;
+  width?: 'half' | 'full';
+  load: () => Promise<ComponentType<OverviewSectionProps>>;
+}
+
+/** The overview sections, in default order. Their ids are `overview-section:checkstack/<name>`. */
+const OVERVIEW_SECTIONS: readonly OverviewSectionEntry[] = [
+  {
+    name: 'fleet-health',
+    homeTitle: 'Fleet health',
+    order: 10,
+    width: 'full',
+    load: async () => (await import('./overview/FleetHealthSection')).OverviewFleetHealthSection,
+  },
+  {
+    name: 'systems',
+    homeTitle: 'Systems',
+    order: 20,
+    width: 'full',
+    load: async () => (await import('./overview/SystemsSection')).OverviewSystemsSection,
+  },
+  {
+    name: 'problems',
+    homeTitle: 'Open problems',
+    order: 30,
+    load: async () => (await import('./overview/ProblemsSection')).OverviewProblemsSection,
+  },
+  {
+    name: 'anomalies',
+    homeTitle: 'Active anomalies',
+    order: 40,
+    load: async () => (await import('./overview/AnomaliesSection')).OverviewAnomaliesSection,
+  },
+  {
+    name: 'incidents',
+    homeTitle: 'Active incidents',
+    order: 50,
+    load: async () => (await import('./overview/IncidentsSection')).OverviewIncidentsSection,
+  },
+  {
+    name: 'maintenance',
+    homeTitle: 'Maintenance',
+    order: 60,
+    load: async () => (await import('./overview/MaintenanceSection')).OverviewMaintenanceSection,
+  },
+  {
+    name: 'slo',
+    homeTitle: 'SLO error budgets',
+    order: 70,
+    load: async () => (await import('./overview/SloSection')).OverviewSloSection,
+  },
+];
+
+const overviewSectionExtensions = OVERVIEW_SECTIONS.map(overviewSection);
+
+/**
+ * The overview sections on the Backstage home page, as `home-page-widget`
+ * extensions named `overview-<name>` (component `checkstack-overview-<name>`).
+ * `groupId` and `mineOnly` in their app-config `config` narrow a widget.
+ */
+const overviewHomeWidgets = OVERVIEW_SECTIONS.map(entry =>
+  HomePageWidgetBlueprint.makeWithOverrides({
+    name: `overview-${entry.name}`,
+    configSchema: {
+      groupId: z.string().min(1).max(128).optional(),
+      mineOnly: z.boolean().optional(),
+    },
+    factory(originalFactory, { config }) {
+      const filter = filterFromConfig(config);
+      return originalFactory({
+        name: `checkstack-overview-${entry.name}`,
+        title: entry.homeTitle,
+        description: `Checkstack: ${entry.homeTitle} across every system you can access`,
+        components: async () => {
+          const Section = await entry.load();
+          return { Content: () => <Section filter={filter} bare /> };
+        },
+      });
+    },
+  }),
+);
+
+/**
+ * The default overview page at `/checkstack`, with a sidebar entry. It composes
+ * the sections attached to its `sections` input; disable it
+ * (`page:checkstack/overview: false`) to build your own page from the
+ * components instead. `groupId` and `mineOnly` in its config narrow every
+ * section; a section's own config wins.
+ */
+const overviewPage = PageBlueprint.makeWithOverrides({
+  name: 'overview',
+  inputs: {
+    sections: createExtensionInput([
+      coreExtensionData.reactElement,
+      checkstackCardOrderDataRef.optional(),
+      checkstackOverviewWidthDataRef.optional(),
+    ]),
+  },
+  configSchema: {
+    groupId: z.string().min(1).max(128).optional(),
+    mineOnly: z.boolean().optional(),
+    intro: z.string().max(500).optional(),
+  },
+  factory(originalFactory, { inputs, config }) {
+    const sections = inputs.sections.map(section => ({
+      key: section.node.spec.id,
+      element: section.get(coreExtensionData.reactElement),
+      order: section.get(checkstackCardOrderDataRef),
+      width: section.get(checkstackOverviewWidthDataRef),
+    }));
+    const filter = filterFromConfig(config);
+    return originalFactory({
+      path: '/checkstack',
+      title: 'Checkstack',
+      icon: <RiHeartPulseLine />,
+      routeRef: overviewRouteRef,
+      loader: async () => {
+        const { OverviewPage } = await import('./overview/OverviewPage');
+        return <OverviewPage sections={sections} filter={filter} intro={config.intro} />;
+      },
+    });
+  },
+});
+
 const setupPage = PageBlueprint.make({
   name: 'setup',
   params: {
@@ -243,8 +404,8 @@ const linkReviewPage = PageBlueprint.make({
 const personalConnectionPage = PageBlueprint.make({
   name: 'connection',
   params: {
-    path: '/checkstack',
-    title: 'Checkstack',
+    path: '/checkstack/connection',
+    title: 'Checkstack connection',
     routeRef: personalConnectionRouteRef,
     loader: async () => {
       const { PersonalConnection } = await import('./surfaces/PersonalConnection');
@@ -265,6 +426,9 @@ export const checkstackPlugin = createFrontendPlugin({
     sloCard,
     entityCard,
     ...homeWidgetExtensions,
+    ...overviewHomeWidgets,
+    overviewPage,
+    ...overviewSectionExtensions,
     setupPage,
     linkReviewPage,
     personalConnectionPage,
