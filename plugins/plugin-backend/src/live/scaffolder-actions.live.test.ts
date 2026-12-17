@@ -149,7 +149,7 @@ describeLive('scaffolder actions against a live Checkstack', () => {
 
   it('refuses a write on a read-only connection (Checkstack itself enforces the scope)', async () => {
     await expect(
-      runAction({ action: readOnlyActions.create, input: { name: `${NAMES.system} ro`, ifExists: 'reuse' } }),
+      runAction({ action: readOnlyActions.create, input: { name: `${NAMES.system} ro` } }),
     ).rejects.toThrow();
     const missing = await runAction<{ found: boolean }>({
       action: readOnlyActions.lookup,
@@ -167,14 +167,14 @@ describeLive('scaffolder actions against a live Checkstack', () => {
 
     const first = await runAction<{ systemId: string; created: boolean; url: string }>({
       action: actions.create,
-      input: { name: NAMES.system, description: 'Created by the live suite', ifExists: 'reuse' },
+      input: { name: NAMES.system, description: 'Created by the live suite' },
     });
     expect(first.created).toBe(true);
     expect(first.url).toBe(`${env.baseUrl}/systems/${first.systemId}`);
 
     const second = await runAction<{ systemId: string; created: boolean }>({
       action: actions.create,
-      input: { name: NAMES.system, ifExists: 'reuse' },
+      input: { name: NAMES.system },
     });
     expect(second).toMatchObject({ systemId: first.systemId, created: false });
 
@@ -204,7 +204,6 @@ describeLive('scaffolder actions against a live Checkstack', () => {
       group: NAMES.group,
       environments: [NAMES.environment],
       links: [{ url: 'https://backstage.example.com/catalog/default/component/placed', label: 'Backstage' }],
-      ifExists: 'reuse',
     };
     const first = await runAction<{ systemId: string }>({ action: actions.create, input });
     await runAction({ action: actions.create, input });
@@ -232,7 +231,7 @@ describeLive('scaffolder actions against a live Checkstack', () => {
   it('names the available groups when one does not exist, and creates nothing', async () => {
     const name = `${NAMES.system} typo`;
     await expect(
-      runAction({ action: actions.create, input: { name, group: 'No such group', ifExists: 'reuse' } }),
+      runAction({ action: actions.create, input: { name, group: 'No such group' } }),
     ).rejects.toThrow('There is no Checkstack group named "No such group"');
     const { systems } = await admin.call<{ systems: Array<{ name: string }> }>({
       plugin: 'catalog',
@@ -245,7 +244,7 @@ describeLive('scaffolder actions against a live Checkstack', () => {
   it('creates a system owned by a team, by the team name', async () => {
     const created = await runAction<{ systemId: string }>({
       action: actions.create,
-      input: { name: NAMES.teamSystem, team: NAMES.team, ifExists: 'reuse' },
+      input: { name: NAMES.teamSystem, team: NAMES.team },
     });
     expect(created.systemId).toBeTruthy();
   });
@@ -254,7 +253,7 @@ describeLive('scaffolder actions against a live Checkstack', () => {
     const name = `${NAMES.system} dry`;
     const output = await runAction<{ created: boolean; systemId: string }>({
       action: actions.create,
-      input: { name, ifExists: 'reuse' },
+      input: { name },
       isDryRun: true,
     });
     expect(output.created).toBe(false);
@@ -269,16 +268,13 @@ describeLive('scaffolder actions against a live Checkstack', () => {
   it('adds a health check once, and names the valid strategies for a typo', async () => {
     const { systemId } = await runAction<{ systemId: string }>({
       action: actions.create,
-      input: { name: NAMES.system, ifExists: 'reuse' },
+      input: { name: NAMES.system },
     });
     const input = {
       systemId,
       name: NAMES.check,
       strategyId: 'healthcheck-http.http',
       config: { url: `${env.baseUrl}/api/auth/ok`, method: 'GET', timeout: 5000 },
-      intervalSeconds: 60,
-      enabled: true,
-      collectors: [],
     };
     const first = await runAction<{ created: boolean; healthCheckId: string }>({
       action: actions.check,
@@ -305,7 +301,7 @@ describeLive('scaffolder actions against a live Checkstack', () => {
   it('links a generated catalog entity to the system by annotation', async () => {
     const { systemId } = await runAction<{ systemId: string }>({
       action: actions.create,
-      input: { name: NAMES.system, ifExists: 'reuse' },
+      input: { name: NAMES.system },
     });
     const workspace = await mkdtemp(join(tmpdir(), 'checkstack-live-workspace-'));
     try {
@@ -315,7 +311,7 @@ describeLive('scaffolder actions against a live Checkstack', () => {
       );
       const linked = await runAction<{ changed: boolean }>({
         action: actions.link,
-        input: { systemId, path: 'catalog-info.yaml', onConflict: 'fail', verify: true },
+        input: { systemId },
         workspacePath: workspace,
       });
       expect(linked.changed).toBe(true);
@@ -325,7 +321,7 @@ describeLive('scaffolder actions against a live Checkstack', () => {
       await expect(
         runAction({
           action: actions.link,
-          input: { systemId: '00000000-0000-4000-8000-0000000000aa', path: 'catalog-info.yaml', onConflict: 'fail', verify: true },
+          input: { systemId: '00000000-0000-4000-8000-0000000000aa' },
           workspacePath: workspace,
         }),
       ).rejects.toThrow('was not found, or you may not read it');

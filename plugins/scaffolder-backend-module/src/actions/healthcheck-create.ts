@@ -11,6 +11,9 @@ import { DRY_RUN_SYSTEM_ID, example, type ActionDeps } from './shared';
 
 export const HEALTHCHECK_CREATE_ACTION_ID = 'checkstack:healthcheck:create';
 
+/** The scaffolder validates input against the JSON schema but does not apply its defaults, so the handler does. */
+const DEFAULTS = { intervalSeconds: 60, enabled: true } as const;
+
 /**
  * `checkstack:healthcheck:create`: create a health check and attach it to a
  * system.
@@ -74,10 +77,10 @@ export const createHealthcheckCreateAction = ({ caller }: ActionDeps) =>
             .int()
             .min(1)
             .max(2592000)
-            .default(60)
+            .default(DEFAULTS.intervalSeconds)
             .describe('How often the check runs, in seconds (1 to 30 days). Default 60.'),
         enabled: z =>
-          z.boolean().default(true).describe('Whether the check runs on the system. Default true.'),
+          z.boolean().default(DEFAULTS.enabled).describe('Whether the check runs on the system. Default true.'),
         collectors: z =>
           z
             .array(z.record(z.string(), z.unknown()))
@@ -92,7 +95,11 @@ export const createHealthcheckCreateAction = ({ caller }: ActionDeps) =>
     },
     async handler(ctx) {
       const credentials = await ctx.getInitiatorCredentials();
-      const { systemId, name, strategyId, config, intervalSeconds, enabled, collectors } = ctx.input;
+      const { systemId, name, strategyId } = ctx.input;
+      const config = ctx.input.config ?? {};
+      const intervalSeconds = ctx.input.intervalSeconds ?? DEFAULTS.intervalSeconds;
+      const enabled = ctx.input.enabled ?? DEFAULTS.enabled;
+      const collectors = ctx.input.collectors ?? [];
 
       if (systemId === DRY_RUN_SYSTEM_ID && ctx.isDryRun) {
         // The previous step was a dry run that would have created the system.

@@ -58,6 +58,49 @@ describe('every action', () => {
   });
 });
 
+describe('defaults', () => {
+  // The scaffolder validates a step's input against the JSON schema and does
+  // NOT apply its defaults, so a step that sets only the required fields must
+  // work: the handlers carry the defaults themselves.
+  it('runs every action with only its required fields', async () => {
+    const { caller, lookup, create, check, link } = setup();
+    const workspace = await mkdtemp(join(tmpdir(), 'checkstack-defaults-'));
+    try {
+      await writeFile(
+        join(workspace, 'catalog-info.yaml'),
+        'apiVersion: backstage.io/v1alpha1\nkind: Component\nmetadata:\n  name: svc\n',
+      );
+      expect(await run({ action: lookup, input: { name: 'Nope' } })).toEqual({ found: false });
+      const created = await run({ action: create, input: { name: 'Checkout' } });
+      expect(created).toMatchObject({ created: true });
+      const systemId = String(created.systemId);
+      expect(
+        await run({
+          action: check,
+          input: { systemId, name: 'Ping', strategyId: 'healthcheck-http.http' },
+        }),
+      ).toMatchObject({ created: true });
+      const checkCall = caller.calls.find(call => call.procedure === 'healthcheck.createAndAssign');
+      expect(checkCall?.input).toEqual({
+        systemId,
+        enabled: true,
+        configuration: {
+          name: 'Ping',
+          strategyId: 'healthcheck-http.http',
+          config: {},
+          intervalSeconds: 60,
+          collectors: [],
+        },
+      });
+      expect(
+        await run({ action: link, input: { systemId }, workspacePath: workspace }),
+      ).toMatchObject({ changed: true, path: 'catalog-info.yaml' });
+    } finally {
+      await rm(workspace, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('checkstack:system:lookup', () => {
   it('finds a system by exact name, ignoring case', async () => {
     const { caller, lookup } = setup();

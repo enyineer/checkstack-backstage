@@ -15,6 +15,9 @@ import { DRY_RUN_SYSTEM_ID, example, systemUrl, type ActionDeps } from './shared
 
 export const SYSTEM_CREATE_ACTION_ID = 'checkstack:system:create';
 
+/** The scaffolder validates input against the JSON schema but does not apply its defaults, so the handler does. */
+const DEFAULTS = { ifExists: 'reuse' } as const;
+
 /**
  * `checkstack:system:create`: create a Checkstack system, or reuse the one with
  * that name, and place it in a group, environments and with links.
@@ -115,7 +118,7 @@ export const createSystemCreateAction = ({ caller, baseUrl }: ActionDeps) =>
         ifExists: z =>
           z
             .enum(['reuse', 'fail'])
-            .default('reuse')
+            .default(DEFAULTS.ifExists)
             .describe('What to do when a system with that name exists: `reuse` it (default) or `fail` the step.'),
       },
       output: {
@@ -127,8 +130,8 @@ export const createSystemCreateAction = ({ caller, baseUrl }: ActionDeps) =>
     },
     async handler(ctx) {
       const credentials = await ctx.getInitiatorCredentials();
-      const { name, description, team, teamId, group, environments, metadata, links, ifExists } =
-        ctx.input;
+      const { name, description, team, teamId, group, environments, metadata, links } = ctx.input;
+      const ifExists = ctx.input.ifExists ?? DEFAULTS.ifExists;
       if (team && teamId) {
         throw new CheckstackActionError({
           code: 'checkstack-error',

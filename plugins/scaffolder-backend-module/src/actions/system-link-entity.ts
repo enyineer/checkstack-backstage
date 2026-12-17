@@ -10,6 +10,9 @@ import { setSystemAnnotation } from './annotate';
 
 export const SYSTEM_LINK_ENTITY_ACTION_ID = 'checkstack:system:link-entity';
 
+/** The scaffolder validates input against the JSON schema but does not apply its defaults, so the handler does. */
+const DEFAULTS = { path: 'catalog-info.yaml', onConflict: 'fail', verify: true } as const;
+
 /**
  * `checkstack:system:link-entity`: link the entity a template generates to a
  * Checkstack system.
@@ -52,7 +55,7 @@ export const createSystemLinkEntityAction = ({ caller }: ActionDeps) =>
           z
             .string()
             .min(1)
-            .default('catalog-info.yaml')
+            .default(DEFAULTS.path)
             .describe('The catalog file in the workspace, relative to its root. Default `catalog-info.yaml`.'),
         entityName: z =>
           z
@@ -62,12 +65,12 @@ export const createSystemLinkEntityAction = ({ caller }: ActionDeps) =>
         onConflict: z =>
           z
             .enum(['fail', 'replace'])
-            .default('fail')
+            .default(DEFAULTS.onConflict)
             .describe('What to do when the entity is already linked to a different system: `fail` (default) or `replace` it.'),
         verify: z =>
           z
             .boolean()
-            .default(true)
+            .default(DEFAULTS.verify)
             .describe('Check that the system exists and you can read it before writing. Default true.'),
       },
       output: {
@@ -79,7 +82,10 @@ export const createSystemLinkEntityAction = ({ caller }: ActionDeps) =>
       },
     },
     async handler(ctx) {
-      const { systemId, path, entityName, onConflict, verify } = ctx.input;
+      const { systemId, entityName } = ctx.input;
+      const path = ctx.input.path ?? DEFAULTS.path;
+      const onConflict = ctx.input.onConflict ?? DEFAULTS.onConflict;
+      const verify = ctx.input.verify ?? DEFAULTS.verify;
       if (verify) {
         const credentials = await ctx.getInitiatorCredentials();
         // A dry run of a template that creates the system would pass a

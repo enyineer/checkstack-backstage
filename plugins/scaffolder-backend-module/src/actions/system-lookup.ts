@@ -6,6 +6,9 @@ import { example, systemUrl, type ActionDeps } from './shared';
 
 export const SYSTEM_LOOKUP_ACTION_ID = 'checkstack:system:lookup';
 
+/** The scaffolder validates input against the JSON schema but does not apply its defaults, so the handler does. */
+const DEFAULTS = { failIfMissing: false } as const;
+
 /**
  * `checkstack:system:lookup`: find a Checkstack system by name, for templates
  * that should reuse an existing system instead of creating one. Read-only.
@@ -40,7 +43,7 @@ export const createSystemLookupAction = ({ caller, baseUrl }: ActionDeps) =>
         failIfMissing: z =>
           z
             .boolean()
-            .default(false)
+            .default(DEFAULTS.failIfMissing)
             .describe('Fail the step when there is no such system. Default false.'),
       },
       output: {
@@ -52,7 +55,7 @@ export const createSystemLookupAction = ({ caller, baseUrl }: ActionDeps) =>
     },
     async handler(ctx) {
       const credentials = await ctx.getInitiatorCredentials();
-      const { name, failIfMissing } = ctx.input;
+      const { name, failIfMissing = DEFAULTS.failIfMissing } = ctx.input;
       const system = await findSystemByName({ caller, credentials, name });
       if (!system) {
         if (failIfMissing) {
