@@ -13,7 +13,7 @@ import type { ReactNode } from 'react';
 import { checkstackApiRef } from '../plugins/plugin/src/api/client';
 import { ConnectCheckstack } from '../plugins/plugin/src/surfaces/ConnectCheckstack';
 import { EntityCheckstackCard } from '../plugins/plugin/src/surfaces/EntityCheckstackCard';
-import { EntityCheckstackTab } from '../plugins/plugin/src/surfaces/EntityCheckstackTab';
+import { EntityCheckstackTab } from '../plugins/plugin/src/entity/EntityCheckstackTab';
 import { HomeWidgetContent } from '../plugins/plugin/src/surfaces/HomeWidgets';
 import { LinkReviewView } from '../plugins/plugin/src/surfaces/LinkReviewView';
 import { PersonalConnection } from '../plugins/plugin/src/surfaces/PersonalConnection';

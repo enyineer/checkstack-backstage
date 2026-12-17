@@ -1,0 +1,176 @@
+import type {
+  EntityLink,
+  WidgetDataEnvelope,
+  WidgetDescriptor,
+} from '@checkstack/backstage-plugin-common';
+
+import {
+  CheckstackDeniedError,
+  type CheckstackApi,
+} from '../api/client';
+
+/** Test helpers: a scripted Checkstack API for the entity card tests. */
+
+export const SYSTEM_ID = 'sys_checkout';
+
+export const appliedLink: EntityLink = {
+  entityRef: 'component:default/checkout-api',
+  systemId: SYSTEM_ID,
+  systemName: 'Checkout',
+  provenance: 'annotation',
+  verified: true,
+  environment: 'production',
+  source: 'catalog-info.yaml in acme/checkout',
+};
+
+export const NOW = Date.parse('2026-12-17T05:00:00.000Z');
+const ago = (ms: number) => new Date(NOW - ms).toISOString();
+
+const descriptor = ({
+  id,
+  title,
+  empty,
+}: {
+  id: string;
+  title: string;
+  empty?: string;
+}): WidgetDescriptor => ({
+  id,
+  surface: 'entity-section',
+  title,
+  appliesTo: { entityKinds: ['component', 'system'] },
+  environment: 'production',
+  layout: {
+    version: 1,
+    root: { type: 'text', markdown: title },
+    ...(empty ? { empty: { title: empty, text: empty } } : {}),
+  },
+});
+
+export const descriptors: WidgetDescriptor[] = [
+  descriptor({ id: 'healthcheck.healthSection', title: 'Health' }),
+  descriptor({ id: 'healthcheck.checks', title: 'Health checks', empty: 'No check is configured on the linked systems.' }),
+  descriptor({ id: 'problems.openSection', title: 'Open problems', empty: 'Nothing is firing on the linked systems.' }),
+  descriptor({ id: 'incident.open', title: 'Incidents' }),
+  descriptor({ id: 'maintenance.forEntity', title: 'Maintenance' }),
+  descriptor({ id: 'slo.budget', title: 'SLO budget' }),
+];
+
+/** The data Checkstack rc.11 serves for a system with something in every section. */
+export const busyData: Record<string, Record<string, unknown>> = {
+  'healthcheck.healthSection': {
+    items: [{ badge: 'Degraded', title: '1 of 2 checks passing', tone: 'warning' }],
+  },
+  'healthcheck.checks': {
+    checks: [
+      { check: 'Checkout API', result: 'Healthy', at: ago(30_000) },
+      { check: 'Payments probe', result: 'Unhealthy', at: ago(120_000) },
+    ],
+  },
+  'problems.openSection': {
+    open: 2,
+    problems: [
+      { title: 'p95 latency above 800 ms', subtitle: 'Critical - Open - 12 min ago', tone: 'danger' },
+      { title: 'Error spike in payments logs', subtitle: 'Warning - Recovering', tone: 'warning' },
+    ],
+  },
+  'incident.open': {
+    incidents: [
+      { title: 'Checkout latency', severity: 'Minor', status: 'Investigating', at: ago(3_600_000) },
+    ],
+  },
+  'maintenance.forEntity': {
+    windows: [
+      { title: 'DB upgrade', system: 'Checkout', status: 'Scheduled', at: new Date(NOW + 3_600_000).toISOString() },
+      { title: 'Network window', system: 'Checkout', status: 'In progress', at: ago(600_000) },
+    ],
+  },
+  'slo.budget': {
+    remainingPercent: 41,
+    items: [{ title: 'Within budget', tone: 'success' }],
+  },
+};
+
+/** The data Checkstack serves for a quiet system (nothing to report). */
+export const quietData: Record<string, Record<string, unknown>> = {
+  'healthcheck.healthSection': {
+    items: [{ badge: 'Up', title: '1 of 1 checks passing', tone: 'success' }],
+  },
+  'healthcheck.checks': { checks: [{ check: 'Ping', result: 'Healthy', at: ago(20_000) }] },
+  'problems.openSection': { open: 0, problems: [] },
+  'incident.open': { incidents: [] },
+  'maintenance.forEntity': { windows: [] },
+  'slo.budget': { remainingPercent: 100, items: [{ title: 'Within budget', tone: 'success' }] },
+};
+
+export interface ScriptedApiOptions {
+  connected?: boolean;
+  links?: EntityLink[];
+  /** The widgets served for the entity (default: all six). */
+  served?: WidgetDescriptor[];
+  data?: Record<string, Record<string, unknown>>;
+  /** Widget ids whose read fails with an unreachable error. */
+  failing?: string[];
+  /** Widget ids whose read is denied (HTTP 403). */
+  denied?: string[];
+  /** Fail the connection read itself. */
+  connectionError?: string;
+}
+
+/** A scripted API that counts its calls. */
+export function scriptedApi(options: ScriptedApiOptions = {}): CheckstackApi & {
+  calls: Record<string, number>;
+} {
+  const {
+    connected = true,
+    links = [appliedLink],
+    served = descriptors,
+    data = busyData,
+    failing = [],
+    denied = [],
+    connectionError,
+  } = options;
+  const calls: Record<string, number> = {};
+  const count = (name: string) => {
+    calls[name] = (calls[name] ?? 0) + 1;
+  };
+  const unsupported = async () => {
+    throw new Error('not used by the entity cards');
+  };
+  return {
+    calls,
+    baseUrl: 'https://checkstack.example.com',
+    async getConnection() {
+      count('getConnection');
+      if (connectionError) throw new Error(connectionError);
+      return { connected, userRef: 'user:default/alex' };
+    },
+    async resolveEntityLinks() {
+      count('resolveEntityLinks');
+      return links;
+    },
+    async listWidgets() {
+      count('listWidgets');
+      return served;
+    },
+    async resolveWidgetData({ widgetId }): Promise<WidgetDataEnvelope> {
+      count(`resolveWidgetData:${widgetId}`);
+      if (denied.includes(widgetId)) throw new CheckstackDeniedError();
+      if (failing.includes(widgetId)) throw new Error('Checkstack request failed: 502 Bad Gateway');
+      return {
+        widgetId,
+        data: data[widgetId] ?? {},
+        freshAt: new Date(NOW).toISOString(),
+        openUrl: `/systems/${SYSTEM_ID}`,
+        truncated: false,
+      };
+    },
+    startConnect: async () => ({ authorizationUrl: 'https://checkstack.example.com/authorize' }),
+    disconnect: async () => ({ disconnected: true }),
+    getSetupCheck: unsupported,
+    listLinkReview: unsupported,
+    acceptSuggestedLink: unsupported,
+    rejectEntityLink: unsupported,
+    restoreEntityLink: unsupported,
+  };
+}

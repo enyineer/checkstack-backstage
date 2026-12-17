@@ -6,6 +6,7 @@ import { useApi } from '@backstage/frontend-plugin-api';
 import { useEffect, useState } from 'react';
 
 import { checkstackApiRef } from '../api/client';
+import { loadEntityLinks } from '../entity/sectionClient';
 
 /**
  * The Checkstack systems a Backstage entity is linked to, with provenance. Used
@@ -43,9 +44,11 @@ export function useEntityLinks({
       setLoading(true);
       setError(undefined);
       try {
-        const resolved = await api.resolveEntityLinks({
-          entityRefs: [entityRef],
+        const resolved = await loadEntityLinks({
+          api,
+          entityRef,
           environment,
+          force: refreshKey > 0,
         });
         if (!cancelled) setLinks(resolved);
       } catch (caught) {

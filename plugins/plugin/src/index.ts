@@ -14,7 +14,24 @@ export {
 } from './api/client';
 export { ConnectCheckstack } from './surfaces/ConnectCheckstack';
 export { EntityCheckstackCard } from './surfaces/EntityCheckstackCard';
-export { EntityCheckstackTab } from './surfaces/EntityCheckstackTab';
+export { checkstackCardOrderDataRef } from './plugin';
+export {
+  EntityCheckstackTab,
+  type EntityCheckstackTabProps,
+} from './entity/EntityCheckstackTab';
+export { EntityHealthCard } from './entity/HealthCard';
+export { EntityProblemsCard } from './entity/ProblemsCard';
+export { EntityIncidentsCard } from './entity/IncidentsCard';
+export { EntitySloCard } from './entity/SloCard';
+export type { EntityCardProps } from './entity/context';
+export {
+  useCheckstackSection,
+  type SectionState,
+  type SectionWidgetState,
+  type UseCheckstackSectionOptions,
+  type UseCheckstackSectionResult,
+} from './entity/useCheckstackSection';
+export { SECTION_WIDGET_IDS } from './entity/sectionData';
 export { HOME_WIDGETS, HomeWidgetContent } from './surfaces/HomeWidgets';
 export { LinkReviewView } from './surfaces/LinkReviewView';
 export { PersonalConnection } from './surfaces/PersonalConnection';

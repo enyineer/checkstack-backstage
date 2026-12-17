@@ -5,6 +5,8 @@ import type { ReactNode } from 'react';
 import { WidgetRenderer } from '../renderer/WidgetRenderer';
 import { formatRelativeTime } from '../renderer/resolve';
 import type { WidgetViewState } from '../renderer/state';
+import { resolveCheckstackUrl } from '../entity/urls';
+import { useCheckstackBaseUrl } from '../entity/useBaseUrl';
 import styles from './surfaces.module.css';
 
 /**
@@ -113,9 +115,13 @@ export function WidgetFooter({
   hiddenCount?: number;
   truncated?: boolean;
 }) {
+  // A widget's `openUrl` may be a path on Checkstack; it must open Checkstack,
+  // never a page of this Backstage.
+  const baseUrl = useCheckstackBaseUrl();
+  const href = baseUrl ? resolveCheckstackUrl({ baseUrl, url: openUrl }) : openUrl;
   return (
     <div className={styles.widgetFooter}>
-      <a href={openUrl} target="_blank" rel="noreferrer" className={styles.footerLink}>
+      <a href={href} target="_blank" rel="noreferrer" className={styles.footerLink}>
         Open in Checkstack
       </a>
       {hiddenCount && hiddenCount > 0 ? (
