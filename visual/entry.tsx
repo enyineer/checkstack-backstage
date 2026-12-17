@@ -1,5 +1,5 @@
 import '@backstage/ui/css/styles.css';
-import '../plugins/plugin/src/renderer/tokens.css';
+import '../plugins/plugin/src/renderer/tokens.module.css';
 import './visual.css';
 
 import type { WidgetLayout } from '../plugins/common/src/index';

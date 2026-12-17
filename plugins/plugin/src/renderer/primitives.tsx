@@ -2,7 +2,7 @@ import { isAllowedWidgetLink, type WidgetFormat, type WidgetTone } from '@checks
 import { Link } from '@backstage/ui';
 import type { ReactNode } from 'react';
 
-import './tokens.css';
+import './tokens.module.css';
 import { formatValue } from './resolve';
 import type {
   ResolvedBar,

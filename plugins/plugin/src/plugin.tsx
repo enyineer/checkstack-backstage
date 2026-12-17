@@ -19,7 +19,7 @@ import {
 } from '@backstage/plugin-catalog-react/alpha';
 import { HomePageWidgetBlueprint } from '@backstage/plugin-home-react/alpha';
 
-import './renderer/tokens.css';
+import './renderer/tokens.module.css';
 import { checkstackApiFactory } from './api/client';
 import type { EntityCardProps } from './entity/context';
 import { TabSections, type TabSection } from './entity/TabSections';
