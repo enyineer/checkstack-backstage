@@ -59,6 +59,7 @@ export function useOverviewAccess({
   const [nonce, setNonce] = useState(0);
   const groupId = filter?.groupId;
   const mineOnly = filter?.mineOnly;
+  const environment = filter?.environment;
 
   const reload = useCallback(() => setNonce(value => value + 1), []);
   const { connect, connecting } = useConnect({ onConnected: reload });
@@ -83,6 +84,7 @@ export function useOverviewAccess({
         const descriptors = await loadHomeWidgetList({
           api,
           userRef: connection.userRef,
+          environment,
           force,
         });
         if (cancelled) return;
@@ -99,6 +101,7 @@ export function useOverviewAccess({
             widgetId: probe.id,
             userRef: connection.userRef,
             filter: { groupId, mineOnly },
+            environment,
             force,
           });
         } catch (error) {
@@ -126,7 +129,7 @@ export function useOverviewAccess({
     return () => {
       cancelled = true;
     };
-  }, [api, groupId, mineOnly, nonce]);
+  }, [api, groupId, mineOnly, environment, nonce]);
 
   return { state, reload, connect, connecting };
 }

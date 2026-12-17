@@ -2,25 +2,53 @@ import { RiTargetLine } from '@remixicon/react';
 
 import cards from './cards.module.css';
 import { useCardEnvironment, WithEntityRef, type EntityCardProps } from './context';
-import { SECTION_WIDGET_IDS, sloDataSchema, toneOfBudget } from './sectionData';
+import {
+  SECTION_WIDGET_IDS,
+  sloBurnDataSchema,
+  sloDataSchema,
+  toneOfBudget,
+} from './sectionData';
 import { SectionCard } from './SectionCard';
-import { useCheckstackSection } from './useCheckstackSection';
+import { useCheckstackSection, type SectionWidgetState } from './useCheckstackSection';
 import { WidgetPart } from './WidgetPart';
 
-const [SLO_ID] = SECTION_WIDGET_IDS.slo;
+const [SLO_ID, BURN_ID] = SECTION_WIDGET_IDS.slo;
 
 /**
  * The SLO card: the error budget remaining as a meter, with Checkstack's own
  * verdict ("Within budget", "Breaching").
  *
- * Reads the `slo.budget` widget AS the viewer. Checkstack serves the remaining
- * percentage only: there is no burn rate or per-objective list for an entity.
+ * Reads the `slo.budget` widget AS the viewer, and, from Checkstack 1.0.0-rc.12,
+ * `slo.burn`: each objective's budget burn rate and trend. An older Checkstack
+ * serves the remaining percentage only, and the card shows just that.
  */
 export function EntitySloCard(props: EntityCardProps) {
   return (
     <WithEntityRef entityRef={props.entityRef}>
       {entityRef => <SloCardView {...props} entityRef={entityRef} />}
     </WithEntityRef>
+  );
+}
+
+/** Each objective's burn, when this Checkstack serves `slo.burn` and it parses. */
+function Burn({ widget }: { widget: SectionWidgetState | undefined }) {
+  const data = widget?.kind === 'ready' ? sloBurnDataSchema.safeParse(widget.envelope.data).data : undefined;
+  if (!data || data.objectives.length === 0) return null;
+  return (
+    <ul className={cards.burnList} data-testid="cs-slo-burn">
+      {data.objectives.map((objective, index) => (
+        <li key={`${objective.title}-${index}`} className={cards.burnRow} data-tone={objective.tone ?? 'neutral'}>
+          <span className={cards.burnHead}>
+            <span>{objective.title}</span>
+            <span>{Math.round(objective.remainingPercent)}% left</span>
+          </span>
+          <span className={cards.burnLabel}>
+            {objective.label}
+            {objective.trend ? ` - ${objective.trend.toLowerCase()}` : ''}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -102,6 +130,7 @@ function SloCardView({
                       {verdict.title}
                     </span>
                   ) : null}
+                  <Burn widget={state.widgets[BURN_ID]} />
                 </div>
               );
             }}

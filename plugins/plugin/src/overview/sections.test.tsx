@@ -141,6 +141,22 @@ describe.each(sections)('$name section: shared states', ({ Section, id, widget }
     });
   });
 
+  it('reads in the environment it is given, and names it in the hint', async () => {
+    const { api } = renderSection({ Section, props: { filter: { environment: 'staging' } } });
+    expect(await screen.findByTestId('cs-overview-hint')).toHaveTextContent(
+      'narrowed to systems in staging',
+    );
+    expect(api.lists[0].environment).toBe('staging');
+    expect(api.reads[0]).toMatchObject({ widgetId: widget, environment: 'staging' });
+    expect(api.reads[0]).not.toHaveProperty('filter');
+  });
+
+  it('reads production by default, like the entity cards', async () => {
+    const { api } = renderSection({ Section });
+    await screen.findByTestId('cs-overview-hint');
+    expect(api.reads[0].environment).toBe('production');
+  });
+
   it('sends no filter field when none is set (an rc.12 request stays minimal)', async () => {
     const { api } = renderSection({ Section });
     await screen.findByTestId('cs-overview-hint');
@@ -289,6 +305,13 @@ describe('problems section', () => {
     );
     expect(list).toHaveTextContent('Critical - Health check - 12 m ago');
     expect(screen.getByTestId('cs-problems-count')).toHaveTextContent('2');
+  });
+
+  it('names the systems a problem affects, and marks an instance-level one', async () => {
+    renderSection({ Section: OverviewProblemsSection });
+    const chips = await screen.findAllByTestId('cs-problem-systems');
+    expect(chips[0]).toHaveTextContent('CheckoutPayments');
+    expect(chips[1]).toHaveTextContent('Instance-level');
   });
 
   it('shows an all-clear, in a success tone, when nothing is open', async () => {

@@ -7,15 +7,17 @@ import {
   SECTION_WIDGET_IDS,
   healthChecksDataSchema,
   healthSummaryDataSchema,
+  checkHistoryDataSchema,
   toneOfLabel,
+  type CheckHistoryData,
   type HealthChecksData,
   type HealthSummaryData,
 } from './sectionData';
 import { SectionCard } from './SectionCard';
-import { useCheckstackSection } from './useCheckstackSection';
+import { useCheckstackSection, type SectionWidgetState } from './useCheckstackSection';
 import { WidgetPart } from './WidgetPart';
 
-const [SUMMARY_ID, CHECKS_ID] = SECTION_WIDGET_IDS.health;
+const [SUMMARY_ID, CHECKS_ID, HISTORY_ID] = SECTION_WIDGET_IDS.health;
 
 /** The passing share of the checks, as the summary the strip sits under. */
 function Strip({ checks }: { checks: HealthChecksData['checks'] }) {
@@ -41,7 +43,37 @@ function Strip({ checks }: { checks: HealthChecksData['checks'] }) {
   );
 }
 
-function CheckRows({ checks, now }: { checks: HealthChecksData['checks']; now: number }) {
+/** A check's recent runs as a compact strip, oldest on the left. */
+function HistoryStrip({ runs, check }: { runs: CheckHistoryData['checks'][number]['runs']; check: string }) {
+  if (runs.length === 0) return null;
+  return (
+    <span
+      className={cards.historyStrip}
+      role="img"
+      aria-label={`${check}, last ${runs.length} runs: ${runs.map(run => run.result).join(', ')}`}
+      data-testid="cs-check-history"
+    >
+      {runs.map((run, index) => (
+        <span
+          key={`${run.at}-${index}`}
+          className={cards.historyCell}
+          data-tone={toneOfLabel({ label: run.result })}
+          title={`${run.result} - ${run.at}`}
+        />
+      ))}
+    </span>
+  );
+}
+
+function CheckRows({
+  checks,
+  history,
+  now,
+}: {
+  checks: HealthChecksData['checks'];
+  history?: CheckHistoryData;
+  now: number;
+}) {
   return (
     <ul className={cards.checkList} data-testid="cs-health-checks">
       {checks.map((check, index) => {
@@ -53,7 +85,15 @@ function CheckRows({ checks, now }: { checks: HealthChecksData['checks']; now: n
             data-tone={tone}
           >
             <span className={cards.dot} aria-hidden="true" />
-            <span className={cards.checkName}>{check.check}</span>
+            <span className={cards.checkName}>
+              {check.check}
+              {history?.checks.find(entry => entry.check === check.check) ? (
+                <HistoryStrip
+                  check={check.check}
+                  runs={history.checks.find(entry => entry.check === check.check)?.runs ?? []}
+                />
+              ) : null}
+            </span>
             <span className={cards.checkMeta}>
               <span className={cards.checkResult}>{check.result}</span>
               {check.at ? (
@@ -68,6 +108,12 @@ function CheckRows({ checks, now }: { checks: HealthChecksData['checks']; now: n
     </ul>
   );
 }
+
+/** The check history, when this Checkstack serves it (rc.12 and later) and it parses. */
+const historyOf = (widget: SectionWidgetState | undefined): CheckHistoryData | undefined =>
+  widget?.kind === 'ready'
+    ? checkHistoryDataSchema.safeParse(widget.envelope.data).data
+    : undefined;
 
 /**
  * The health card: the linked system's overall status as a header pill, the
@@ -161,7 +207,11 @@ function HealthCardView({
                 ) : (
                   <>
                     <Strip checks={data.checks} />
-                    <CheckRows checks={data.checks} now={now} />
+                    <CheckRows
+                      checks={data.checks}
+                      history={historyOf(state.widgets[HISTORY_ID])}
+                      now={now}
+                    />
                   </>
                 )
               }

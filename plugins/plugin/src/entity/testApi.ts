@@ -182,3 +182,45 @@ export function scriptedApi(options: ScriptedApiOptions = {}): CheckstackApi & {
     restoreEntityLink: unsupported,
   };
 }
+
+/** The entity widgets Checkstack 1.0.0-rc.12 added, served next to the rc.11 six. */
+export const rc12EntityDescriptors: WidgetDescriptor[] = [
+  ...descriptors,
+  descriptor({ id: 'healthcheck.checkHistory', title: 'Check history' }),
+  descriptor({ id: 'anomaly.activeSection', title: 'Anomalies' }),
+  descriptor({ id: 'slo.burn', title: 'SLO burn' }),
+];
+
+const run = (result: string, minutesAgo: number) => ({
+  result,
+  at: new Date(NOW - minutesAgo * 60_000).toISOString(),
+});
+
+/** busyData plus the rc.12 entity widgets. */
+export const rc12BusyData: Record<string, Record<string, unknown>> = {
+  ...busyData,
+  'healthcheck.checkHistory': {
+    checks: [
+      { check: 'Checkout API', runs: [run('Healthy', 40), run('Healthy', 30), run('Healthy', 20), run('Healthy', 10)] },
+      { check: 'Payments probe', runs: [run('Healthy', 40), run('Unhealthy', 30), run('Unhealthy', 20), run('Degraded', 10)] },
+    ],
+  },
+  'anomaly.activeSection': {
+    active: 1,
+    anomalies: [
+      { title: 'Spike in response time', system: 'Checkout', badge: 'Spike', tone: 'warning', at: ago(300_000) },
+    ],
+  },
+  'slo.burn': {
+    objectives: [
+      {
+        title: '99.9% over 30 days',
+        remainingPercent: 41,
+        burnRate: 2.1,
+        trend: 'Worsening',
+        label: 'Burning 2.1x the sustainable rate',
+        tone: 'danger',
+      },
+    ],
+  },
+};

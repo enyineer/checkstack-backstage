@@ -1,7 +1,6 @@
 import {
   OVERVIEW_DATA_SCHEMAS,
   OVERVIEW_WIDGET_IDS,
-  anomaliesOverviewDataSchema,
   fleetHealthDataSchema,
   incidentsOverviewDataSchema,
   maintenanceOverviewDataSchema,
@@ -79,6 +78,7 @@ describeLive('instance overview against a live Checkstack', () => {
   let teamViewer: ConnectedViewer;
   let served: WidgetDescriptor[] = [];
   let groupId: string;
+  let environmentName: string;
   let sharedClient: Awaited<ReturnType<typeof registerBackstageClient>>;
 
   const read = async <S extends OverviewSectionName>({
@@ -143,6 +143,18 @@ describeLive('instance overview against a live Checkstack', () => {
       plugin: 'catalog',
       procedure: 'addSystemToGroup',
       input: { groupId, systemId: grantedId },
+    });
+    // An environment only the granted system is attached to.
+    environmentName = `ov-env-${SUFFIX}`;
+    const environment = await admin.call<{ id: string }>({
+      plugin: 'catalog',
+      procedure: 'createEnvironment',
+      input: { name: environmentName },
+    });
+    await admin.call({
+      plugin: 'catalog',
+      procedure: 'setSystemEnvironments',
+      input: { systemId: grantedId, environmentIds: [environment.id] },
     });
     for (const [name, id] of [
       [GRANTED, grantedId],
@@ -294,8 +306,12 @@ describeLive('instance overview against a live Checkstack', () => {
       expect(problemsOverviewDataSchema.safeParse(parsed.data).success).toBe(true);
     });
     await whenServed('anomalies', async () => {
-      const { parsed } = await read({ viewer: teamViewer, section: 'anomalies' });
-      expect(anomaliesOverviewDataSchema.safeParse(parsed.data).success).toBe(true);
+      // Checkstack's own anomaly feed needs the global anomaly rule (a team
+      // grant on a system does not open it), so the section is denied and renders
+      // nothing for this viewer, exactly as in Checkstack.
+      await expect(read({ viewer: teamViewer, section: 'anomalies' })).rejects.toBeInstanceOf(
+        EmbedDeniedError,
+      );
     });
     await whenServed('maintenance', async () => {
       const { parsed } = await read({ viewer: teamViewer, section: 'maintenance' });
@@ -317,6 +333,29 @@ describeLive('instance overview against a live Checkstack', () => {
       const data = systemsOverviewDataSchema.parse(unknown.parsed.data);
       expect(data.systems).toEqual([]);
       expect(data.total).toBe(0);
+    });
+  });
+
+  it('reads one environment: only the systems attached to it', async () => {
+    await whenServed('systems', async () => {
+      const envelope = await embed.resolveWidgetData({
+        accessToken: adminViewer.tokens.accessToken,
+        input: {
+          widgetId: OVERVIEW_WIDGET_IDS.systems,
+          entityRef: VIEWER_REF,
+          environment: environmentName,
+        },
+      });
+      const names = systemsOverviewDataSchema.parse(envelope.data).systems.map(system => system.name);
+      expect(names).toEqual([GRANTED]);
+    });
+  });
+
+  it('names the readable systems of a problem and never another team\'s', async () => {
+    await whenServed('problems', async () => {
+      const { parsed } = await read({ viewer: teamViewer, section: 'problems' });
+      const data = problemsOverviewDataSchema.parse(parsed.data);
+      expect(data.problems.flatMap(problem => problem.systems)).not.toContain(OTHER);
     });
   });
 

@@ -92,6 +92,8 @@ export const problemsOverviewDataSchema = z.object({
       subtitle: text.optional(),
       badge: text,
       tone,
+      /** Names of the readable systems it affects; empty for an instance-level problem. */
+      systems: z.array(text).catch([]),
       at: instant,
       href: text.optional(),
     }),

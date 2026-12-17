@@ -281,3 +281,66 @@
   gap: var(--bui-space-4);
   align-items: start;
 }
+
+/* ── Health: a check's recent runs ──────────────────────────────────────── */
+.historyStrip {
+  display: flex;
+  gap: 2px;
+  height: 0.4rem;
+  margin-top: var(--bui-space-1);
+  max-width: 12rem;
+}
+.historyCell {
+  flex: 1;
+  min-width: 2px;
+  border-radius: var(--bui-radius-1);
+  background: var(--cs-tone-fg, var(--bui-bg-neutral-3));
+}
+
+/* ── SLO: burn ──────────────────────────────────────────────────────────── */
+.burnList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--bui-border-1);
+}
+.burnRow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--bui-space-2) 0;
+  border-bottom: 1px solid var(--bui-border-1);
+}
+.burnRow:last-child {
+  border-bottom: 0;
+}
+.burnHead {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--bui-space-2);
+  font-size: var(--bui-font-size-3);
+  color: var(--bui-fg-primary);
+}
+.burnLabel {
+  color: var(--cs-tone-fg, var(--bui-fg-secondary));
+  font-size: var(--bui-font-size-2);
+}
+
+/* ── Problems: the anomaly lane ─────────────────────────────────────────── */
+.anomalyList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.anomalyRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--bui-space-2);
+  font-size: var(--bui-font-size-3);
+}

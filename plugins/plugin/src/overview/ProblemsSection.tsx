@@ -2,6 +2,7 @@ import { RiAlarmWarningLine } from '@remixicon/react';
 
 import cards from '../entity/cards.module.css';
 import { useOverviewFilter } from './filter';
+import styles from './overview.module.css';
 import { OverviewSectionCard } from './OverviewSectionCard';
 import { AllClear, formatAge, HeaderPill, RowTitle, type OverviewSectionProps } from './shared';
 import { useOverviewSection } from './useOverviewSection';
@@ -68,6 +69,17 @@ export function OverviewProblemsSection(props: OverviewSectionProps) {
                     ]
                       .filter(Boolean)
                       .join(' - ')}
+                  </span>
+                  <span className={styles.systemChips} data-testid="cs-problem-systems">
+                    {problem.systems.length > 0 ? (
+                      problem.systems.map(name => (
+                        <span key={name} className={styles.systemChip}>
+                          {name}
+                        </span>
+                      ))
+                    ) : (
+                      <span className={styles.systemChip}>Instance-level</span>
+                    )}
                   </span>
                 </li>
               ))}

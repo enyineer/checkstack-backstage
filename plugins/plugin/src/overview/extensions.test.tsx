@@ -33,7 +33,7 @@ const render = ({
   extensions = [],
   api = overviewApi(),
   modules = [],
-  route = '/checkstack',
+  route = '/checkstack/overview',
 }: {
   extensions?: Array<Record<string, unknown>>;
   api?: ReturnType<typeof overviewApi>;
@@ -58,7 +58,7 @@ const sectionOrder = (container: HTMLElement) =>
   );
 
 describe('the default overview page', () => {
-  it('composes the seven sections in order at /checkstack', async () => {
+  it('composes the seven sections in order at /checkstack/overview', async () => {
     render();
     const grid = await screen.findByTestId('cs-overview-sections');
     await waitFor(() => expect(sectionOrder(grid)).toEqual(DEFAULT_ORDER));
@@ -126,9 +126,31 @@ describe('the default overview page', () => {
     expect(filterOf('slo.budgetOverview')).toEqual({ groupId: 'g2', mineOnly: true });
   });
 
+  it('reads every section in the page environment, a section in its own', async () => {
+    const { api } = render({
+      extensions: [
+        { 'page:checkstack/overview': { config: { environment: 'staging' } } },
+        { 'overview-section:checkstack/slo': { config: { environment: 'production' } } },
+      ],
+    });
+    await waitFor(() => expect(screen.getAllByTestId('cs-overview-hint')).toHaveLength(7));
+    const envOf = (widgetId: string) => api.reads.find(read => read.widgetId === widgetId)?.environment;
+    expect(envOf('healthcheck.fleetHealth')).toBe('staging');
+    expect(envOf('problems.openOverview')).toBe('staging');
+    expect(envOf('slo.budgetOverview')).toBe('production');
+  });
+
   it('reads the intro text from config', async () => {
     render({ extensions: [{ 'page:checkstack/overview': { config: { intro: 'Our platform fleet.' } } }] });
     expect(await screen.findByText('Our platform fleet.')).toBeInTheDocument();
+  });
+
+  it('mounts at another path when the page config says so', async () => {
+    render({
+      route: '/ops/fleet',
+      extensions: [{ 'page:checkstack/overview': { config: { path: '/ops/fleet' } } }],
+    });
+    expect(await screen.findByTestId('cs-overview-sections')).toBeInTheDocument();
   });
 
   it('is gone when the page itself is disabled', async () => {
@@ -138,8 +160,8 @@ describe('the default overview page', () => {
     expect(screen.queryByTestId('cs-overview-sections')).not.toBeInTheDocument();
   });
 
-  it('keeps the personal connection page, moved to /checkstack/connection', async () => {
-    render({ route: '/checkstack/connection' });
+  it('keeps the personal connection page at /checkstack, where it always was', async () => {
+    render({ route: '/checkstack' });
     expect(await screen.findByTestId('cs-personal-connection')).toBeInTheDocument();
     expect(screen.queryByTestId('cs-overview')).not.toBeInTheDocument();
   });

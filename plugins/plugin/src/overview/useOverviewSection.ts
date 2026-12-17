@@ -80,6 +80,7 @@ export function useOverviewSection<S extends OverviewSectionName>({
   const [nonce, setNonce] = useState(0);
   const groupId = filter?.groupId;
   const mineOnly = filter?.mineOnly;
+  const environment = filter?.environment;
 
   const reload = useCallback(() => setNonce(value => value + 1), []);
   const { connect, connecting } = useConnect({ onConnected: reload });
@@ -106,6 +107,7 @@ export function useOverviewSection<S extends OverviewSectionName>({
         const descriptors = await loadHomeWidgetList({
           api,
           userRef: connection.userRef,
+          environment,
           force,
         });
         if (cancelled) return;
@@ -119,6 +121,7 @@ export function useOverviewSection<S extends OverviewSectionName>({
           widgetId,
           userRef: connection.userRef,
           filter: { groupId, mineOnly },
+          environment,
           force,
         });
         if (cancelled) return;
@@ -148,7 +151,7 @@ export function useOverviewSection<S extends OverviewSectionName>({
     return () => {
       cancelled = true;
     };
-  }, [api, section, groupId, mineOnly, nonce]);
+  }, [api, section, groupId, mineOnly, environment, nonce]);
 
   return { state, reload, connect, connecting };
 }

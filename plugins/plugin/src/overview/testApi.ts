@@ -107,8 +107,8 @@ export const busyOverviewData: Record<string, Record<string, unknown>> = {
   'problems.openOverview': {
     open: 2,
     problems: [
-      { title: 'p95 latency above 800 ms', subtitle: 'Health check', badge: 'Critical', tone: 'danger', at: ago(720_000), href: '/problems/p1' },
-      { title: 'Error spike in payments logs', badge: 'Warning', tone: 'warning', at: ago(3_600_000) },
+      { title: 'p95 latency above 800 ms', subtitle: 'Health check', badge: 'Critical', tone: 'danger', systems: ['Checkout', 'Payments'], at: ago(720_000), href: '/problems/p1' },
+      { title: 'A satellite lost its heartbeat', badge: 'Warning', tone: 'warning', systems: [], at: ago(3_600_000) },
     ],
   },
   'anomaly.activeOverview': {

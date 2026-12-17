@@ -8,7 +8,14 @@ import { createContext, useContext } from 'react';
  * never widens it: a group the viewer cannot see matches nothing, and a viewer
  * with no readable system gets no overview at all.
  */
-export type OverviewFilter = WidgetFilter;
+export type OverviewFilter = WidgetFilter & {
+  /**
+   * A Checkstack environment name (`staging`). Only systems attached to it are
+   * shown, with their status in that environment; default `production`, like
+   * the entity cards.
+   */
+  environment?: string;
+};
 
 const OverviewFilterContext = createContext<OverviewFilter | undefined>(undefined);
 
@@ -29,8 +36,9 @@ export function useOverviewFilter({
   const merged: OverviewFilter = {
     groupId: filter?.groupId ?? inherited?.groupId,
     mineOnly: filter?.mineOnly ?? inherited?.mineOnly,
+    environment: filter?.environment ?? inherited?.environment,
   };
-  return merged.groupId || merged.mineOnly ? merged : undefined;
+  return merged.groupId || merged.mineOnly || merged.environment ? merged : undefined;
 }
 
 /** A short, honest description of an active filter ("your teams' systems"). */
@@ -39,7 +47,9 @@ export function describeFilter({ filter }: { filter?: OverviewFilter }): string 
   const parts: string[] = [];
   if (filter.mineOnly) parts.push("systems your teams own or follow");
   if (filter.groupId) parts.push('one Checkstack group');
-  return parts.length > 0 ? parts.join(' in ') : undefined;
+  const scope = parts.length > 0 ? parts.join(' in ') : undefined;
+  if (!filter.environment) return scope;
+  return scope ? `${scope}, in ${filter.environment}` : `systems in ${filter.environment}`;
 }
 
 /**
@@ -50,10 +60,14 @@ export function describeFilter({ filter }: { filter?: OverviewFilter }): string 
 export function filterFromConfig({
   groupId,
   mineOnly,
+  environment,
 }: {
   groupId?: string;
   mineOnly?: boolean;
+  environment?: string;
 }): OverviewFilter | undefined {
-  if (groupId === undefined && mineOnly === undefined) return undefined;
-  return { groupId, mineOnly };
+  if (groupId === undefined && mineOnly === undefined && environment === undefined) {
+    return undefined;
+  }
+  return { groupId, mineOnly, environment };
 }

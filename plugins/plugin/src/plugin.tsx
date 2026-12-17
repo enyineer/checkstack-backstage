@@ -43,7 +43,7 @@ export { checkstackCardOrderDataRef, checkstackOverviewWidthDataRef };
  * - `entity-content` - the Checkstack tab on a catalog entity page;
  * - `entity-card` - the Checkstack status card;
  * - six `home.widget` extensions - the home page widgets;
- * - the overview page at `/checkstack` and seven `overview-section` extensions
+ * - the overview page at `/checkstack/overview` and seven `overview-section` extensions
  *   that attach to it (also available as seven home widgets);
  * - three pages - the setup checker, the link review view and the personal
  *   connection.
@@ -317,6 +317,7 @@ const overviewHomeWidgets = OVERVIEW_SECTIONS.map(entry =>
     configSchema: {
       groupId: z.string().min(1).max(128).optional(),
       mineOnly: z.boolean().optional(),
+      environment: z.string().min(1).max(128).optional(),
     },
     factory(originalFactory, { config }) {
       const filter = filterFromConfig(config);
@@ -334,7 +335,8 @@ const overviewHomeWidgets = OVERVIEW_SECTIONS.map(entry =>
 );
 
 /**
- * The default overview page at `/checkstack`, with a sidebar entry. It composes
+ * The default overview page at `/checkstack/overview` (change it with the page's
+ * `path` config), with a sidebar entry. It composes
  * the sections attached to its `sections` input; disable it
  * (`page:checkstack/overview: false`) to build your own page from the
  * components instead. `groupId` and `mineOnly` in its config narrow every
@@ -352,6 +354,7 @@ const overviewPage = PageBlueprint.makeWithOverrides({
   configSchema: {
     groupId: z.string().min(1).max(128).optional(),
     mineOnly: z.boolean().optional(),
+    environment: z.string().min(1).max(128).optional(),
     intro: z.string().max(500).optional(),
   },
   factory(originalFactory, { inputs, config }) {
@@ -363,7 +366,7 @@ const overviewPage = PageBlueprint.makeWithOverrides({
     }));
     const filter = filterFromConfig(config);
     return originalFactory({
-      path: '/checkstack',
+      path: '/checkstack/overview',
       title: 'Checkstack',
       icon: <RiHeartPulseLine />,
       routeRef: overviewRouteRef,
@@ -404,7 +407,7 @@ const linkReviewPage = PageBlueprint.make({
 const personalConnectionPage = PageBlueprint.make({
   name: 'connection',
   params: {
-    path: '/checkstack/connection',
+    path: '/checkstack',
     title: 'Checkstack connection',
     routeRef: personalConnectionRouteRef,
     loader: async () => {

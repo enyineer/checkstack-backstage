@@ -13,11 +13,22 @@ import { widgetToneSchema } from './tokens';
  * the generic widget instead of a blank card.
  */
 export const SECTION_WIDGET_IDS = {
-  health: ['healthcheck.healthSection', 'healthcheck.checks'],
-  problems: ['problems.openSection'],
+  health: ['healthcheck.healthSection', 'healthcheck.checks', 'healthcheck.checkHistory'],
+  problems: ['problems.openSection', 'anomaly.activeSection'],
   incidents: ['incident.open', 'maintenance.forEntity'],
-  slo: ['slo.budget'],
+  slo: ['slo.budget', 'slo.burn'],
 } as const;
+
+/**
+ * Entity widgets that only Checkstack 1.0.0-rc.12 and later serves. A card reads
+ * them as an addition: a Checkstack without one shows the card exactly as before,
+ * with no error and no placeholder.
+ */
+export const OPTIONAL_SECTION_WIDGET_IDS: readonly string[] = [
+  'healthcheck.checkHistory',
+  'anomaly.activeSection',
+  'slo.burn',
+];
 
 const toneSchema = widgetToneSchema.optional().catch(undefined);
 const text = z.string();
@@ -87,6 +98,51 @@ export const sloDataSchema = z.object({
   items: z.array(z.object({ title: text, tone: toneSchema })).default([]),
 });
 export type SloData = z.infer<typeof sloDataSchema>;
+
+/** `healthcheck.checkHistory`: each check's recent runs, oldest first. */
+export const checkHistoryDataSchema = z.object({
+  checks: z.array(
+    z.object({
+      check: text,
+      runs: z.array(z.object({ result: text, at: text })),
+    }),
+  ),
+});
+export type CheckHistoryData = z.infer<typeof checkHistoryDataSchema>;
+
+/** `anomaly.activeSection`: the active anomalies on the entity's systems. */
+export const anomalySectionDataSchema = z.object({
+  active: z.number(),
+  anomalies: z.array(
+    z.object({
+      title: text,
+      system: text.optional(),
+      badge: text.optional(),
+      tone: toneSchema,
+      at: instant,
+      href: text.optional(),
+    }),
+  ),
+});
+export type AnomalySectionData = z.infer<typeof anomalySectionDataSchema>;
+
+/**
+ * `slo.burn`: each objective's budget burn. `burnRate` 1 is exactly on budget
+ * pace over the window; above 1 burns faster than sustainable.
+ */
+export const sloBurnDataSchema = z.object({
+  objectives: z.array(
+    z.object({
+      title: text,
+      remainingPercent: z.number(),
+      burnRate: z.number().nullable().catch(null),
+      trend: z.enum(['Improving', 'Steady', 'Worsening']).nullable().catch(null),
+      label: text,
+      tone: toneSchema,
+    }),
+  ),
+});
+export type SloBurnData = z.infer<typeof sloBurnDataSchema>;
 
 /** Parse a payload with a schema, or `undefined` when it does not match. */
 export function parseSectionData<T>({

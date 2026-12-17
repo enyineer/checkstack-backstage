@@ -26,6 +26,8 @@ import { EntitySloCard } from '../plugins/plugin/src/entity/SloCard';
 import {
   NOW as CARD_NOW,
   quietData,
+  rc12BusyData,
+  rc12EntityDescriptors,
   scriptedApi,
   type ScriptedApiOptions,
 } from '../plugins/plugin/src/entity/testApi';
@@ -406,6 +408,12 @@ function Gallery() {
 
         <Shot name="entity-cards">
           <CardsApi options={{}}>
+            <CardRow />
+          </CardsApi>
+        </Shot>
+
+        <Shot name="entity-cards-rc12">
+          <CardsApi options={{ served: rc12EntityDescriptors, data: rc12BusyData }}>
             <CardRow />
           </CardsApi>
         </Shot>

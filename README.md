@@ -188,10 +188,10 @@ fits, or used as a plain React component.
 | Extension id | Kind | Attaches to | Enabled by default |
 | --- | --- | --- | --- |
 | `entity-content:checkstack/checkstack` | `entity-content` (the tab, path `checkstack`, group `operation`) | `page:catalog/entity` `contents`; takes the sections on its `cards` input | yes (on components, systems and resources) |
-| `entity-card:checkstack/health` | `entity-card` (health status, result strip, each check) | tab input `cards`, order 10 | yes |
-| `entity-card:checkstack/problems` | `entity-card` (open-problem count and alert rows) | tab input `cards`, order 20 | yes |
+| `entity-card:checkstack/health` | `entity-card` (health status, result strip, each check with its recent runs as a strip) | tab input `cards`, order 10 | yes |
+| `entity-card:checkstack/problems` | `entity-card` ("Problems and anomalies": open-problem count and alert rows, then the active anomalies) | tab input `cards`, order 20 | yes |
 | `entity-card:checkstack/incidents` | `entity-card` (incidents and maintenance on one timeline) | tab input `cards`, order 30 | yes |
-| `entity-card:checkstack/slo` | `entity-card` (error budget remaining, meter and verdict) | tab input `cards`, order 40 | yes |
+| `entity-card:checkstack/slo` | `entity-card` (error budget remaining, meter and verdict, and each objective's burn rate and trend) | tab input `cards`, order 40 | yes |
 | `entity-card:checkstack/checkstack-status` | `entity-card` (compact status badge, type `info`) | `entity-content:catalog/overview` `cards` | yes (on components) |
 
 Each section card
@@ -220,12 +220,11 @@ Connect Checkstack card and the one not-linked message, so those appear once and
 not once per card.
 
 > [!NOTE]
-> What Checkstack serves bounds what a card can show. There is no per-check
-> history for an entity (the health strip shows each check's latest result, not
-> a time series) and no burn rate or per-objective list (the SLO card shows the
-> budget remaining and Checkstack's verdict). Checkstack 1.0.0-rc.12 serves an
-> `anomaly.activeSection` entity widget, which no card reads yet (the problems
-> card shows problems only). A card shows more when Checkstack serves more.
+> The recent runs per check (`healthcheck.checkHistory`), the anomalies
+> (`anomaly.activeSection`) and the budget burn (`slo.burn`) come from
+> Checkstack 1.0.0-rc.12. On an older Checkstack a card shows exactly what it
+> showed before, with no error and no placeholder. What Checkstack serves bounds
+> what a card can show: the burn rate and trend are Checkstack's own numbers.
 
 ### 1. Zero config
 
@@ -391,7 +390,7 @@ the card renders the widget's own layout instead of a blank card.
 The Checkstack overview shows the **whole instance** a viewer may see (health,
 problems, anomalies, incidents, maintenance and SLO budgets), where the entity
 tab shows one component. It is a default, not a fixed page: every part is its own
-extension, the default page at `/checkstack` composes the parts attached to it,
+extension, the default page at `/checkstack/overview` composes the parts attached to it,
 and each part also works as a Backstage home page widget or as a plain React
 component.
 
@@ -414,7 +413,7 @@ names the filter when one narrows it.
 
 | Extension id | Kind | Attaches to | Default |
 | --- | --- | --- | --- |
-| `page:checkstack/overview` | `page` at `/checkstack`, sidebar entry "Checkstack"; takes the sections on its `sections` input | the app's routes | enabled |
+| `page:checkstack/overview` | `page` at `/checkstack/overview` (config `path` moves it), sidebar entry "Checkstack"; takes the sections on its `sections` input | the app's routes | enabled |
 | `overview-section:checkstack/fleet-health` | section: total, one segmented status bar, count per status | page input `sections`, order 10, full width | enabled |
 | `overview-section:checkstack/systems` | section: systems with status, name search, status chips, pages of 10 | `sections`, order 20, full width | enabled |
 | `overview-section:checkstack/problems` | section: open-problem count and alert rows | `sections`, order 30 | enabled |
@@ -432,10 +431,10 @@ widgets (`problems.openHome` and friends), which show the systems the viewer's
 teams own or follow, these cover every system the viewer may read.
 
 > [!NOTE]
-> The personal connection page used to live at `/checkstack`. It moved to
-> `/checkstack/connection` so the overview can have `/checkstack`. The setup
-> checker (`/checkstack/setup`) and the link review (`/checkstack/links`) are
-> unchanged.
+> The pages around it keep their paths: the personal connection stays at
+> `/checkstack`, the setup checker at `/checkstack/setup` and the link review at
+> `/checkstack/links`. To put the overview at the root of your own area, set the
+> page's `path` (for example `path: /ops/fleet`).
 
 Every section card has these states, and never confuses one with another:
 
@@ -452,21 +451,30 @@ Every section card has these states, and never confuses one with another:
 - **nothing you can read**: the section renders nothing, and the page says once
   that the account cannot access any system.
 
+Maintenance windows show their effective status: in progress while now is inside
+the window (Checkstack's stored status can lag the clock), scheduled before it.
+A problem lists the readable systems it affects, and problems that belong to no
+system (Checkstack itself, a satellite) are listed, with no system, when the
+viewer may read them. With `environment` set, a system that is not attached to
+that environment is left out, and a system with no run there reads "No data".
+Incidents, maintenance and SLOs have no environment of their own, so they follow
+the systems the environment holds.
+
 The systems list shows the 200 most urgent systems (down first) and says so when
 more exist, with the filter and the pages in the browser; open Checkstack for the
 rest. Other lists are capped at 50 rows and say so.
 
 ### 1. Zero config
 
-Install the plugin: **Checkstack** appears in the sidebar and `/checkstack` shows
+Install the plugin: **Checkstack** appears in the sidebar and `/checkstack/overview` shows
 the seven sections. Connect once and the viewer sees their own instance.
 
 ### 2. Compose it with `app-config.yaml`
 
-Every section takes `order` (lower first), `width` (`half` or `full`), `groupId`
+Every section takes `order` (lower first), `width` (`half` or `full`), `environment` (a Checkstack environment name, default `production` like the entity cards: only systems attached to it, with their status there), `groupId`
 (a Checkstack group id: only that group's systems) and `mineOnly` (only the
 systems the viewer's teams own, edit or follow). The page takes `groupId`,
-`mineOnly` and `intro` (the line under the header) for every section at once; a
+`mineOnly`, `environment` and `intro` (the line under the header) for every section at once; a
 section's own value wins, field by field. A filter only narrows what the viewer's
 account may already read, it never widens it, and a group the viewer cannot read
 matches nothing.

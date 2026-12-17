@@ -57,6 +57,7 @@ export const OverviewSectionBlueprint = createExtensionBlueprint({
     width: z.enum(['half', 'full']).optional(),
     groupId: z.string().min(1).max(128).optional(),
     mineOnly: z.boolean().optional(),
+    environment: z.string().min(1).max(128).optional(),
   },
   *factory(
     params: {

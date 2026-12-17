@@ -138,18 +138,19 @@ export const loadWidgetData = ({
 export const loadHomeWidgetList = ({
   api,
   userRef,
+  environment = 'production',
   force,
 }: {
   api: CheckstackApi;
   userRef: string;
+  environment?: WidgetEnvironment;
   force?: boolean;
 }): Promise<WidgetDescriptor[]> =>
   memo({
     api,
-    key: `home-list|${userRef}`,
+    key: `home-list|${userRef}|${environment}`,
     force,
-    load: () =>
-      api.listWidgets({ surface: 'home', entityRef: userRef, environment: 'production' }),
+    load: () => api.listWidgets({ surface: 'home', entityRef: userRef, environment }),
   });
 
 /** One instance-scope widget's payload for the viewer, with its filter. */
@@ -158,23 +159,25 @@ export const loadInstanceWidgetData = ({
   widgetId,
   userRef,
   filter,
+  environment = 'production',
   force,
 }: {
   api: CheckstackApi;
   widgetId: string;
   userRef: string;
   filter?: WidgetFilter;
+  environment?: WidgetEnvironment;
   force?: boolean;
 }): Promise<WidgetDataEnvelope> =>
   memo({
     api,
-    key: `instance|${widgetId}|${userRef}|${filter?.groupId ?? ''}|${filter?.mineOnly ? 'mine' : ''}`,
+    key: `instance|${widgetId}|${userRef}|${environment}|${filter?.groupId ?? ''}|${filter?.mineOnly ? 'mine' : ''}`,
     force,
     load: () =>
       api.resolveWidgetData({
         widgetId,
         entityRef: userRef,
-        environment: 'production',
+        environment,
         ...(filter && (filter.groupId || filter.mineOnly) ? { filter } : {}),
       }),
   });

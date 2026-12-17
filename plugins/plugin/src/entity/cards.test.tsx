@@ -13,6 +13,8 @@ import {
   NOW,
   appliedLink,
   quietData,
+  rc12BusyData,
+  rc12EntityDescriptors,
   scriptedApi,
   type ScriptedApiOptions,
 } from './testApi';
@@ -297,5 +299,69 @@ describe('the shared read', () => {
     expect(api.calls.getConnection).toBe(1);
     expect(api.calls.resolveEntityLinks).toBe(1);
     expect(api.calls.listWidgets).toBe(1);
+  });
+});
+
+describe('rc.12 entity widgets', () => {
+  const rc12 = { served: rc12EntityDescriptors, data: rc12BusyData };
+
+  it('shows each check\'s recent runs as a strip on the health card', async () => {
+    renderCard({ Card: EntityHealthCard, options: rc12 });
+    const strips = await screen.findAllByTestId('cs-check-history');
+    expect(strips).toHaveLength(2);
+    expect(strips[1]).toHaveAttribute(
+      'aria-label',
+      'Payments probe, last 4 runs: Healthy, Unhealthy, Unhealthy, Degraded',
+    );
+  });
+
+  it('shows the anomalies under the problems, and says "problems and anomalies"', async () => {
+    renderCard({ Card: EntityProblemsCard, options: rc12 });
+    const lane = await screen.findByTestId('cs-anomalies');
+    expect(lane).toHaveTextContent('Active anomalies (1)');
+    expect(lane).toHaveTextContent('Spike in response time - Checkout');
+    expect(screen.getByTestId('cs-card-problems')).toHaveTextContent('Problems and anomalies');
+  });
+
+  it('is an all-clear only when there are no problems and no anomalies', async () => {
+    renderCard({
+      Card: EntityProblemsCard,
+      options: {
+        served: rc12EntityDescriptors,
+        data: {
+          ...rc12BusyData,
+          'problems.openSection': { open: 0, problems: [] },
+          'anomaly.activeSection': { active: 0, anomalies: [] },
+        },
+      },
+    });
+    expect(await screen.findByTestId('cs-empty')).toHaveTextContent('No open problems or anomalies');
+  });
+
+  it('shows the budget burn under the SLO meter', async () => {
+    renderCard({ Card: EntitySloCard, options: rc12 });
+    const burn = await screen.findByTestId('cs-slo-burn');
+    expect(burn).toHaveTextContent('Burning 2.1x the sustainable rate - worsening');
+    expect(burn).toHaveTextContent('41% left');
+  });
+
+  it.each([
+    ['health', EntityHealthCard, 'cs-check-history'],
+    ['problems', EntityProblemsCard, 'cs-anomalies'],
+    ['slo', EntitySloCard, 'cs-slo-burn'],
+  ] as const)('falls back to today\'s %s card, with no error, on a Checkstack without them', async (_name, Card, testId) => {
+    renderCard({ Card });
+    await screen.findByTestId('cs-card-open');
+    expect(screen.queryByTestId(testId)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('cs-error')).not.toBeInTheDocument();
+  });
+
+  it('keeps the card when an rc.12 widget fails to parse, without an error', async () => {
+    renderCard({
+      Card: EntitySloCard,
+      options: { served: rc12EntityDescriptors, data: { ...rc12BusyData, 'slo.burn': { objectives: 'nope' } } },
+    });
+    await screen.findByTestId('cs-slo-remaining');
+    expect(screen.queryByTestId('cs-slo-burn')).not.toBeInTheDocument();
   });
 });

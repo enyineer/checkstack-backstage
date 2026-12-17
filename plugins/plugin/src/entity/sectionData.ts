@@ -1,7 +1,14 @@
 import type { WidgetTone } from '@checkstack/backstage-plugin-common';
 
 export {
+  OPTIONAL_SECTION_WIDGET_IDS,
   SECTION_WIDGET_IDS,
+  anomalySectionDataSchema,
+  checkHistoryDataSchema,
+  sloBurnDataSchema,
+  type AnomalySectionData,
+  type CheckHistoryData,
+  type SloBurnData,
   healthChecksDataSchema,
   healthSummaryDataSchema,
   incidentsDataSchema,

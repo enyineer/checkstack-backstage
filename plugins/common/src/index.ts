@@ -233,7 +233,11 @@ export {
   type ActionProcedure,
 } from './actions';
 export {
+  OPTIONAL_SECTION_WIDGET_IDS,
   SECTION_WIDGET_IDS,
+  anomalySectionDataSchema,
+  checkHistoryDataSchema,
+  sloBurnDataSchema,
   healthChecksDataSchema,
   healthSummaryDataSchema,
   incidentsDataSchema,
@@ -241,6 +245,9 @@ export {
   parseSectionData,
   problemsDataSchema,
   sloDataSchema,
+  type AnomalySectionData,
+  type CheckHistoryData,
+  type SloBurnData,
   type HealthChecksData,
   type HealthSummaryData,
   type IncidentsData,
