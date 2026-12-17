@@ -9,6 +9,12 @@ building blocks for your own templates; it ships no templates.
 | `checkstack:system:create` | Creates a system (or reuses it) and places it in a group, environments and links. |
 | `checkstack:healthcheck:create` | Adds a health check to a system. |
 | `checkstack:system:link-entity` | Links the generated catalog entity to a system. |
+| `checkstack:system:update` | Changes a system (name, description, metadata, groups, environments, links). |
+| `checkstack:system:delete` | Deletes a system. Needs `confirm: true`. |
+| `checkstack:healthcheck:update` | Changes a health check (name, config, interval, collectors, enabled). |
+| `checkstack:healthcheck:delete` | Deletes a health check. Needs `confirm: true`. |
+| `checkstack:healthcheck:detach` | Takes a health check off one system, keeping the check. |
+| `checkstack:system:unlink-entity` | Removes the system link from the workspace's `catalog-info.yaml`. |
 
 ## Install
 

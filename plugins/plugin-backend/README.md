@@ -52,7 +52,9 @@ checkstack:
 - **Serves the scaffolder actions' route** (`POST /actions/call`, only with
   `allowScaffolderActions`): one allow-listed Checkstack procedure per call, made
   with the stored token of the person an on-behalf-of token names. It accepts only
-  the procedures in `ACTION_PROCEDURES`, refuses a request with no signed-in
+  the procedures in `ACTION_PROCEDURES` (the create, edit and delete actions'
+  reads and writes; the writes pass the same three scaffolder access rules),
+  refuses a request with no signed-in
   person and never uses a service identity. See
   [Scaffolder actions](https://github.com/enyineer/checkstack-backstage#scaffolder-actions).
 - **Serves the setup check** at `GET /api/checkstack/setup-check`.
