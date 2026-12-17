@@ -2,9 +2,15 @@ import { coreServices, createBackendModule } from '@backstage/backend-plugin-api
 import { scaffolderActionsExtensionPoint } from '@backstage/plugin-scaffolder-node';
 
 import { createHealthcheckCreateAction } from './actions/healthcheck-create';
+import { createHealthcheckDeleteAction } from './actions/healthcheck-delete';
+import { createHealthcheckDetachAction } from './actions/healthcheck-detach';
+import { createHealthcheckUpdateAction } from './actions/healthcheck-update';
 import { createSystemCreateAction } from './actions/system-create';
+import { createSystemDeleteAction } from './actions/system-delete';
 import { createSystemLinkEntityAction } from './actions/system-link-entity';
 import { createSystemLookupAction } from './actions/system-lookup';
+import { createSystemUnlinkEntityAction } from './actions/system-unlink-entity';
+import { createSystemUpdateAction } from './actions/system-update';
 import { CheckstackActionsClient } from './client';
 
 /**
@@ -35,6 +41,12 @@ export const scaffolderModuleCheckstack = createBackendModule({
           createSystemCreateAction(deps),
           createHealthcheckCreateAction(deps),
           createSystemLinkEntityAction(deps),
+          createSystemUpdateAction(deps),
+          createSystemDeleteAction(deps),
+          createHealthcheckUpdateAction(deps),
+          createHealthcheckDeleteAction(deps),
+          createHealthcheckDetachAction(deps),
+          createSystemUnlinkEntityAction(deps),
         );
       },
     });

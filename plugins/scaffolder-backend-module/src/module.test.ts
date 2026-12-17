@@ -4,7 +4,7 @@ import { scaffolderActionsExtensionPoint } from '@backstage/plugin-scaffolder-no
 import { scaffolderModuleCheckstack } from './module';
 
 describe('scaffolderModuleCheckstack', () => {
-  it('registers the four checkstack actions with the scaffolder', async () => {
+  it('registers the ten checkstack actions with the scaffolder', async () => {
     const addActions = jest.fn();
     await startTestBackend({
       extensionPoints: [[scaffolderActionsExtensionPoint, { addActions }]],
@@ -14,9 +14,15 @@ describe('scaffolderModuleCheckstack', () => {
     const ids = (addActions.mock.calls[0] as Array<{ id: string }>).map(action => action.id).sort();
     expect(ids).toEqual([
       'checkstack:healthcheck:create',
+      'checkstack:healthcheck:delete',
+      'checkstack:healthcheck:detach',
+      'checkstack:healthcheck:update',
       'checkstack:system:create',
+      'checkstack:system:delete',
       'checkstack:system:link-entity',
       'checkstack:system:lookup',
+      'checkstack:system:unlink-entity',
+      'checkstack:system:update',
     ]);
   });
 });
