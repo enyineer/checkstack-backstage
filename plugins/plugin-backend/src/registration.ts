@@ -58,6 +58,7 @@ export async function resolveRegistration({
       fetchImpl,
       baseUrl: config.baseUrl,
       redirectUri,
+      manageLinks: config.allowLinkManagement,
     });
     await tokenStore.saveClient({
       baseUrl: config.baseUrl,

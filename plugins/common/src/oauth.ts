@@ -57,6 +57,44 @@ export const BACKSTAGE_OAUTH_SCOPES = [
 ] as const;
 
 /**
+ * The ONE access rule the link review's Link / Reject / Restore actions need
+ * (`catalog.system.manage`, the gate of `acceptSuggestedLink`, `rejectEntityLink`
+ * and `restoreEntityLink`). Checkstack scopes are access-rule ids, so a deployment
+ * that turns link management on asks for exactly this rule on top of the
+ * read-only set, never the broad `checkstack:write` bundle.
+ */
+export const BACKSTAGE_OAUTH_LINK_MANAGE_SCOPE = 'catalog.system.manage';
+
+/**
+ * The scopes the connection requests. Read-only unless `manageLinks` is on, in
+ * which case the link-management rule is added.
+ */
+export function backstageOauthScopes({
+  manageLinks,
+}: {
+  manageLinks: boolean;
+}): string[] {
+  return manageLinks
+    ? [...BACKSTAGE_OAUTH_SCOPES, BACKSTAGE_OAUTH_LINK_MANAGE_SCOPE]
+    : [...BACKSTAGE_OAUTH_SCOPES];
+}
+
+/**
+ * Whether granted scopes let the viewer manage links: the dedicated rule, or the
+ * full `checkstack:write` bundle an operator may have granted.
+ */
+export function scopesAllowLinkManagement({
+  scopes,
+}: {
+  scopes: readonly string[];
+}): boolean {
+  return (
+    scopes.includes(BACKSTAGE_OAUTH_LINK_MANAGE_SCOPE) ||
+    scopes.includes('checkstack:write')
+  );
+}
+
+/**
  * The Backstage config keys of the pre-registered static client fallback, used
  * when DCR is off. The setup checker names the active method.
  */

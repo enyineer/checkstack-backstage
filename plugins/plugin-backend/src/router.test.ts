@@ -34,6 +34,7 @@ const config: CheckstackConfig = {
   tokenEncryptionSecret: 'test-secret',
   tokenEncryptionSecretSource: 'config',
   backendBaseUrl: 'https://backstage.example.com',
+  allowLinkManagement: false,
 };
 
 const jsonResponse = ({ status, body }: { status: number; body: unknown }) =>
@@ -42,7 +43,7 @@ const jsonResponse = ({ status, body }: { status: number; body: unknown }) =>
     headers: { 'Content-Type': 'application/json' },
   });
 
-const makeCheckstackFetch = () => {
+const makeCheckstackFetch = ({ tokenScope }: { tokenScope: () => string }) => {
   const calls: string[] = [];
   const fetchImpl = (async (url: string | URL, init?: RequestInit) => {
     const target = String(url);
@@ -51,7 +52,7 @@ const makeCheckstackFetch = () => {
       const idToken = `h.${Buffer.from(JSON.stringify({ sub: 'u1', name: 'Jane Doe' })).toString('base64')}.s`;
       return jsonResponse({
         status: 200,
-        body: { access_token: 'at', refresh_token: 'rt', expires_in: 3600, scope: 'openid', id_token: idToken },
+        body: { access_token: 'at', refresh_token: 'rt', expires_in: 3600, scope: tokenScope(), id_token: idToken },
       });
     }
     if (target.endsWith('/api/embed/v1/listWidgets')) {
@@ -142,6 +143,7 @@ describe('checkstack backend router', () => {
   let server: Server;
   let base: string;
   let checkstack: ReturnType<typeof makeCheckstackFetch>;
+  let currentTokenScope = 'openid';
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'checkstack-router-'));
@@ -155,7 +157,7 @@ describe('checkstack backend router', () => {
       knex,
       key: deriveKey({ secret: config.tokenEncryptionSecret }),
     });
-    checkstack = makeCheckstackFetch();
+    checkstack = makeCheckstackFetch({ tokenScope: () => currentTokenScope });
 
     const app = express();
     app.use(express.json());
@@ -181,6 +183,7 @@ describe('checkstack backend router', () => {
   });
 
   afterEach(async () => {
+    currentTokenScope = 'openid';
     await new Promise<void>(resolve => server.close(() => resolve()));
     await knex.destroy();
     rmSync(dir, { recursive: true, force: true });
@@ -204,6 +207,19 @@ describe('checkstack backend router', () => {
     expect(url.searchParams.get('redirect_uri')).toBe(
       'https://backstage.example.com/api/checkstack/oauth/callback',
     );
+  });
+
+  it('reports canManage once the token carries the link-management rule', async () => {
+    // The token Checkstack issues was granted catalog.system.manage.
+    currentTokenScope = 'openid checkstack:read catalog.system.manage';
+    const start = await fetch(`${base}/connect/start`, { method: 'POST' });
+    const { authorizationUrl } = (await start.json()) as { authorizationUrl: string };
+    const state = new URL(authorizationUrl).searchParams.get('state');
+    await fetch(`${base}/oauth/callback?code=the-code&state=${state}`);
+    expect(await (await fetch(`${base}/connection`)).json()).toMatchObject({
+      connected: true,
+      canManage: true,
+    });
   });
 
   it('completes the callback and then reads as the viewer', async () => {

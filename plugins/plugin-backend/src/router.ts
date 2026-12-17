@@ -6,6 +6,7 @@ import {
   resolveEntityLinksInputSchema,
   resolveWidgetDataInputSchema,
   restoreEntityLinkInputSchema,
+  scopesAllowLinkManagement,
 } from '@checkstack/backstage-plugin-common';
 import type {
   HttpAuthService,
@@ -245,11 +246,11 @@ export function createRouter(options: RouterOptions): Router {
       userRef: userEntityRef,
       method: 'connect',
       notificationsEnabled: true,
-      // The link review's writes need a manage-level write scope. The plugin
-      // requests the read-only `checkstack:write:none` level, so this is false
-      // unless an operator widens the connection; the surfaces then hide the
-      // actions (a denied action is never shown).
-      canManage: tokens.scopes.includes('checkstack:write'),
+      // The link review's writes need the `catalog.system.manage` rule. The
+      // plugin requests the read-only level unless `checkstack.allowLinkManagement`
+      // is on, so this is false until the viewer (re)connects with it; the
+      // surfaces then hide the actions (a denied action is never shown).
+      canManage: scopesAllowLinkManagement({ scopes: tokens.scopes }),
       checkstackUser: {
         id: profile?.id ?? tokens.identity?.sub ?? userEntityRef,
         name: profile?.name ?? tokens.identity?.name ?? tokens.identity?.sub ?? userEntityRef,
@@ -290,6 +291,7 @@ export function createRouter(options: RouterOptions): Router {
         redirectUri,
         state,
         codeChallenge: challenge,
+        manageLinks: config.allowLinkManagement,
       }),
     });
   });

@@ -29,6 +29,12 @@ export interface CheckstackConfig {
   tokenEncryptionSecretSource: TokenEncryptionSecretSource;
   /** The Backstage backend's own external base URL, for the OAuth redirect URI. */
   backendBaseUrl: string;
+  /**
+   * Let viewers who may manage a system Link / Reject / Restore component links
+   * from the link review view. Off by default: the connection is then read-only.
+   * When on, the connection also requests the one `catalog.system.manage` rule.
+   */
+  allowLinkManagement: boolean;
 }
 
 /** Read and validate the Checkstack config from the Backstage config. */
@@ -68,5 +74,7 @@ export function readCheckstackConfig({ config }: { config: Config }): Checkstack
     tokenEncryptionSecret,
     tokenEncryptionSecretSource: explicitSecret ? 'config' : 'backend-signing-key',
     backendBaseUrl: backendBaseUrl.replace(/\/$/, ''),
+    allowLinkManagement:
+      config.getOptionalBoolean('checkstack.allowLinkManagement') ?? false,
   };
 }
