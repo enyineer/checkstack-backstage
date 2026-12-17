@@ -23,6 +23,11 @@ checkstack:
   # Optional: request the one `catalog.system.manage` rule so people who manage
   # a system can Link / Reject / Restore links. Off by default (read-only).
   # allowLinkManagement: true
+  # Optional: let the scaffolder module's checkstack:* actions call Checkstack AS
+  # the person who started the template. Off by default. Adds the rules
+  # catalog.system.manage, catalog.environment.manage and
+  # healthcheck.healthcheck.manage to the connection (people reconnect once).
+  # allowScaffolderActions: true
 ```
 
 ## What it does
@@ -44,6 +49,12 @@ checkstack:
 - **Proxies the linking procedures AS the viewer** (`/links/*`): list, accept,
   reject, restore and read one entry. A read-only connection is denied the writes
   by Checkstack; `canManage` in `/connection` tells the frontend to hide them.
+- **Serves the scaffolder actions' route** (`POST /actions/call`, only with
+  `allowScaffolderActions`): one allow-listed Checkstack procedure per call, made
+  with the stored token of the person an on-behalf-of token names. It accepts only
+  the procedures in `ACTION_PROCEDURES`, refuses a request with no signed-in
+  person and never uses a service identity. See
+  [Scaffolder actions](https://github.com/enyineer/checkstack-backstage#scaffolder-actions).
 - **Serves the setup check** at `GET /api/checkstack/setup-check`.
 - **Disconnects both ways**: revokes the refresh token at Checkstack and forgets
   it locally.
@@ -57,6 +68,7 @@ checkstack:
 | `GET` | `/api/checkstack/oauth/callback` |
 | `POST` | `/api/checkstack/disconnect` |
 | `GET` | `/api/checkstack/setup-check` |
+| `POST` | `/api/checkstack/actions/call` (scaffolder actions only) |
 | `POST` | `/api/checkstack/embed/listWidgets` |
 | `POST` | `/api/checkstack/embed/resolveWidgetData` |
 | `POST` | `/api/checkstack/embed/resolveEntityLinks` |

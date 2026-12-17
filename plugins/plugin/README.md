@@ -21,7 +21,8 @@ checkstack:
 
 | Surface | Where |
 | --- | --- |
-| Checkstack tab | A catalog entity page (component, system, resource) |
+| Checkstack tab | A catalog entity page (component, system, resource). It composes the four section cards below |
+| Section cards: health, problems, incidents and maintenance, SLO budget | Inside the tab by default; each is an `entity-card` extension you can move to the overview, reorder or disable from `app-config.yaml`, and each is exported as a React component |
 | Checkstack status card | A catalog entity page, next to the tab |
 | Six home page widgets | The Backstage home page (add them with **Add widget** or a `defaultConfig` layout) |
 | Setup checker | `/checkstack/setup` |
@@ -35,6 +36,17 @@ Checkstack account can read. Before a viewer connects, every surface shows one
 session); a viewer without access to a linked system sees the denied state, which
 renders nothing at all.
 
+## Compose the entity page
+
+The tab and each section are separate extensions
+(`entity-content:checkstack/checkstack`, `entity-card:checkstack/health`,
+`.../problems`, `.../incidents`, `.../slo`). Disable the tab, place cards on the
+overview with `attachTo`, reorder them with `order`, or use the components in code
+(`EntityCheckstackTab`, `EntityHealthCard`, `EntityProblemsCard`,
+`EntityIncidentsCard`, `EntitySloCard`, `useCheckstackSection`). The recipes are
+in the repository README, section
+[Entity page](https://github.com/enyineer/checkstack-backstage#entity-page).
+
 ## The renderer
 
 The widget vocabulary is data, and the renderer maps it onto BUI:
@@ -44,7 +56,7 @@ The widget vocabulary is data, and the renderer maps it onto BUI:
 - the primitives BUI lacks (chart, sparkline, time series, bar, heat strip,
   gauge/progress, status dot, divider, key-value) are built from BUI primitives
   and BUI token families in `src/renderer/primitives.tsx`;
-- the semantic tone/accent bridge (`src/renderer/tokens.css`) maps each token
+- the semantic tone/accent bridge (`src/renderer/tokens.module.css`) maps each token
   onto `--bui-*` variables, so light and dark both work without shipping a
   colour.
 
