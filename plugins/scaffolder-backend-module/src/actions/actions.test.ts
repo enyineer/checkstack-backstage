@@ -241,10 +241,12 @@ describe('checkstack:healthcheck:create', () => {
     systemId: 's1',
     name: 'Checkout API',
     strategyId: 'healthcheck-http.http',
-    config: { url: 'https://x.test' },
+    config: { timeout: 5000 },
     intervalSeconds: 60,
     enabled: true,
-    collectors: [],
+    collectors: [
+      { id: 'c-1', collectorId: 'healthcheck-http.request', config: { url: 'https://x.test', method: 'GET' } },
+    ],
   };
 
   it('creates the check on the system', async () => {
@@ -259,11 +261,35 @@ describe('checkstack:healthcheck:create', () => {
       configuration: {
         name: 'Checkout API',
         strategyId: 'healthcheck-http.http',
-        config: { url: 'https://x.test' },
+        config: { timeout: 5000 },
         intervalSeconds: 60,
-        collectors: [],
+        collectors: base.collectors,
       },
     });
+  });
+
+  it('fails, naming the fields, for a strategy config field Checkstack would silently drop', async () => {
+    const { caller, check } = setup();
+    caller.systems.push({ id: 's1', name: 'Checkout' });
+    await expect(
+      run({ action: check, input: { ...base, config: { url: 'https://x.test' }, collectors: [] } }),
+    ).rejects.toThrow(/strategy has no config field "url".*Its fields: timeout, authType.*collector/);
+    expect(caller.writes()).toEqual([]);
+  });
+
+  it('gives a collector without an id one, and keeps the ones it has', async () => {
+    const { caller, check } = setup();
+    caller.systems.push({ id: 's1', name: 'Checkout' });
+    await run({
+      action: check,
+      input: {
+        ...base,
+        collectors: [{ collectorId: 'healthcheck-http.request', config: { url: 'https://x.test' } }],
+      },
+    });
+    const call = caller.calls.find(c => c.procedure === 'healthcheck.createAndAssign');
+    const collectors = (call?.input.configuration as { collectors: Array<{ id: string }> }).collectors;
+    expect(collectors[0].id).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it('is idempotent on the system and the check name', async () => {

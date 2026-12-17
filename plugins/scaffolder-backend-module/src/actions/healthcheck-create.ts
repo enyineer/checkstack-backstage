@@ -3,10 +3,10 @@ import { createTemplateAction } from '@backstage/plugin-scaffolder-node';
 import {
   createAndAssignCheck,
   getSystem,
-  listStrategyIds,
+  listStrategies,
   listSystemChecks,
 } from '../checkstack';
-import { CheckstackActionError } from '../client';
+import { assertStrategy, assertStrategyFields, withCollectorIds } from './check-config';
 import { DRY_RUN_SYSTEM_ID, example, type ActionDeps } from './shared';
 
 export const HEALTHCHECK_CREATE_ACTION_ID = 'checkstack:healthcheck:create';
@@ -38,7 +38,13 @@ export const createHealthcheckCreateAction = ({ caller }: ActionDeps) =>
           systemId: '${{ steps.system.output.systemId }}',
           name: '${{ parameters.name }} health endpoint',
           strategyId: 'healthcheck-http.http',
-          config: { url: 'https://${{ parameters.name }}.example.com/healthz', method: 'GET', timeout: 5000 },
+          config: { timeout: 5000 },
+          collectors: [
+            {
+              collectorId: 'healthcheck-http.request',
+              config: { url: 'https://${{ parameters.name }}.example.com/healthz', method: 'GET' },
+            },
+          ],
           intervalSeconds: 60,
         },
       }),
@@ -70,7 +76,9 @@ export const createHealthcheckCreateAction = ({ caller }: ActionDeps) =>
           z
             .record(z.string(), z.unknown())
             .default({})
-            .describe('The strategy configuration (the strategy documents its fields).'),
+            .describe(
+              'The strategy configuration. Only the strategy\'s own fields (a timeout, auth, a host and port); a field it does not have fails the step. What the check requests, such as an HTTP URL, goes in `collectors`.',
+            ),
         intervalSeconds: z =>
           z
             .number()
@@ -85,7 +93,9 @@ export const createHealthcheckCreateAction = ({ caller }: ActionDeps) =>
           z
             .array(z.record(z.string(), z.unknown()))
             .default([])
-            .describe('Optional collectors that extend the strategy, as Checkstack defines them.'),
+            .describe(
+              'The collectors the check runs, as Checkstack defines them: `{ collectorId, config, assertions? }`. An `id` is added when you leave it out. For `healthcheck-http.http` the URL is `{ collectorId: healthcheck-http.request, config: { url, method } }`.',
+            ),
       },
       output: {
         healthCheckId: z => z.string().describe('The health check (configuration) id; a placeholder in a dry run.'),
@@ -103,8 +113,10 @@ export const createHealthcheckCreateAction = ({ caller }: ActionDeps) =>
 
       if (systemId === DRY_RUN_SYSTEM_ID && ctx.isDryRun) {
         // The previous step was a dry run that would have created the system.
-        const strategies = await listStrategyIds({ caller, credentials });
-        assertStrategy({ strategyId, strategies });
+        assertStrategyFields({
+          strategy: assertStrategy({ strategyId, strategies: await listStrategies({ caller, credentials }) }),
+          config,
+        });
         ctx.logger.info(`Dry run: would create the health check "${name}" on a new system`);
         ctx.output('healthCheckId', DRY_RUN_SYSTEM_ID);
         ctx.output('created', false);
@@ -113,8 +125,10 @@ export const createHealthcheckCreateAction = ({ caller }: ActionDeps) =>
       }
 
       const system = await getSystem({ caller, credentials, systemId });
-      const strategies = await listStrategyIds({ caller, credentials });
-      assertStrategy({ strategyId, strategies });
+      assertStrategyFields({
+        strategy: assertStrategy({ strategyId, strategies: await listStrategies({ caller, credentials }) }),
+        config,
+      });
 
       const existing = (await listSystemChecks({ caller, credentials, systemId })).find(
         check => check.configurationName.trim().toLowerCase() === name.trim().toLowerCase(),
@@ -142,7 +156,7 @@ export const createHealthcheckCreateAction = ({ caller }: ActionDeps) =>
         credentials,
         systemId: system.id,
         enabled,
-        configuration: { name, strategyId, config, intervalSeconds, collectors },
+        configuration: { name, strategyId, config, intervalSeconds, collectors: withCollectorIds({ collectors }) },
       });
       ctx.logger.info(`Created the health check "${created.name}" (${created.id}) on "${system.name}"`);
       ctx.output('healthCheckId', created.id);
@@ -150,17 +164,3 @@ export const createHealthcheckCreateAction = ({ caller }: ActionDeps) =>
       ctx.output('systemId', system.id);
     },
   });
-
-function assertStrategy({
-  strategyId,
-  strategies,
-}: {
-  strategyId: string;
-  strategies: string[];
-}): void {
-  if (strategies.includes(strategyId)) return;
-  throw new CheckstackActionError({
-    code: 'checkstack-error',
-    message: `Unknown health-check strategy "${strategyId}". Available: ${strategies.join(', ')}.`,
-  });
-}
