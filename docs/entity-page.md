@@ -1,6 +1,6 @@
 ---
-title: Entity page
-description: The Checkstack tab and its section cards on a catalog entity: what is installed, how to compose it in app-config.yaml or in code.
+title: "Entity page"
+description: "The Checkstack tab and its section cards on a catalog entity: what is installed, how to compose it in app-config.yaml or in code."
 sidebar:
   order: 2
 ---

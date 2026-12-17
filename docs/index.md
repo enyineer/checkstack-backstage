@@ -1,6 +1,6 @@
 ---
-title: Backstage plugin
-description: The Checkstack plugin for Backstage shows health, problems, incidents, maintenance and SLOs inside Backstage, as the signed-in viewer.
+title: "Backstage plugin"
+description: "The Checkstack plugin for Backstage shows health, problems, incidents, maintenance and SLOs inside Backstage, as the signed-in viewer."
 sidebar:
   order: 0
 ---

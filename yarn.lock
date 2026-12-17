@@ -10311,6 +10311,7 @@ __metadata:
     jsdom: "npm:^27.1.0"
     prettier: "npm:^2.3.2"
     typescript: "npm:~5.9.0"
+    yaml: "npm:^2.9.1"
   dependenciesMeta:
     better-sqlite3@13.2.0:
       built: false
@@ -24264,7 +24265,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"yaml@npm:^2.0.0, yaml@npm:^2.2.2, yaml@npm:^2.8.0":
+"yaml@npm:^2.0.0, yaml@npm:^2.2.2, yaml@npm:^2.8.0, yaml@npm:^2.9.1":
   version: 2.9.1
   resolution: "yaml@npm:2.9.1"
   bin:

@@ -1,6 +1,6 @@
 ---
-title: Installation
-description: Install the Checkstack plugin packages, register them in Backstage and connect the backend to your Checkstack instance.
+title: "Installation"
+description: "Install the Checkstack plugin packages, register them in Backstage and connect the backend to your Checkstack instance."
 sidebar:
   order: 1
 ---

@@ -1,6 +1,6 @@
 ---
-title: Backend plugin
-description: What the Checkstack backend plugin does, the HTTP routes it serves under /api/checkstack and the shared types package.
+title: "Backend plugin"
+description: "What the Checkstack backend plugin does, the HTTP routes it serves under /api/checkstack and the shared types package."
 sidebar:
   order: 8
 ---

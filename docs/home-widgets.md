@@ -1,6 +1,6 @@
 ---
-title: Home page widgets
-description: The six Checkstack "my systems" widgets for the Backstage home page, and how to place them by default with a defaultConfig layout.
+title: "Home page widgets"
+description: "The six Checkstack \"my systems\" widgets for the Backstage home page, and how to place them by default with a defaultConfig layout."
 sidebar:
   order: 4
 ---
