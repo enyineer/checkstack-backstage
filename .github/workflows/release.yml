@@ -1,9 +1,14 @@
 name: Release
 
-# Releases happen only here, never from a local machine. On every push to
-# main, changesets either opens/updates the "Version Packages" pull request or,
-# once that pull request is merged, publishes the new versions to npm with
-# provenance and tags them.
+# Releases happen only here, never from a local machine. Two jobs:
+#
+# - `version` (no environment, no npm token) runs on every push to main and
+#   opens or updates the "Version Packages" pull request while changesets are
+#   pending. It needs no approval.
+# - `publish` runs in the `npm-publish` environment (required reviewer, holds
+#   NPM_TOKEN) ONLY when no changesets are pending and some package version is
+#   not on npm yet, i.e. after the Version Packages pull request is merged. So
+#   an approval is asked for exactly when there is something to publish.
 
 on:
   push:
@@ -45,22 +50,20 @@ jobs:
           # Expiring, per-advisory exceptions (see the file for each reason).
           trivyignores: .trivyignore.yaml
 
-  release:
-    name: Version or publish
+  version:
+    name: Version Packages pull request
     needs: security_deps
     runs-on: ubuntu-latest
-    # NPM_TOKEN is an environment secret of `npm-publish`, which only `main`
-    # may use, so a workflow on any other branch cannot read it.
-    environment: npm-publish
     permissions:
-      # Push the Version Packages branch and release tags, open its PR.
+      # Push the Version Packages branch and open its PR.
       contents: write
       pull-requests: write
-      # npm provenance.
-      id-token: write
+    outputs:
+      hasChangesets: ${{ steps.changesets.outputs.hasChangesets }}
+      unpublished: ${{ steps.unpublished.outputs.unpublished }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 # zizmor: ignore[artipacked] changesets/action pushes the Version Packages branch and tags
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 # zizmor: ignore[artipacked] changesets/action pushes the Version Packages branch
         with:
           fetch-depth: 0
           # The repository does not let GITHUB_TOKEN open pull requests, and
@@ -69,6 +72,57 @@ jobs:
           # on this repository) pushes the Version Packages branch so its PR
           # gets CI. Falls back to GITHUB_TOKEN when the secret is missing.
           token: ${{ secrets.RELEASE_BOT_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node and install dependencies
+        uses: ./.github/actions/yarn-install
+        with:
+          cache: "false"
+
+      # Without a `publish` command the action only versions: with pending
+      # changesets it opens/updates the PR, without them it does nothing.
+      - name: Create or update the Version Packages pull request
+        id: changesets
+        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
+        with:
+          version: yarn version-packages
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Find package versions not yet on npm
+        id: unpublished
+        if: steps.changesets.outputs.hasChangesets == 'false'
+        run: |
+          unpublished=false
+          for manifest in plugins/*/package.json; do
+            if [ "$(jq -r '.private // false' "$manifest")" = "true" ]; then continue; fi
+            spec="$(jq -r '"\(.name)@\(.version)"' "$manifest")"
+            if npm view "$spec" version >/dev/null 2>&1; then
+              echo "on npm: $spec"
+            else
+              echo "::notice::not on npm yet: $spec"
+              unpublished=true
+            fi
+          done
+          echo "unpublished=$unpublished" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish to npm
+    needs: version
+    if: needs.version.outputs.hasChangesets == 'false' && needs.version.outputs.unpublished == 'true'
+    runs-on: ubuntu-latest
+    # NPM_TOKEN is an environment secret of `npm-publish`, which only `main`
+    # may use and which needs a reviewer, so nothing else can read it.
+    environment: npm-publish
+    permissions:
+      # Push the release tags and create the GitHub releases.
+      contents: write
+      # npm provenance.
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 # zizmor: ignore[artipacked] changesets/action pushes the release tags
+        with:
+          fetch-depth: 0
 
       # No dependency cache in a publishing job: a cache entry written by a
       # pull request run must never be restored where the npm token lives.
@@ -85,14 +139,12 @@ jobs:
       - name: Published packages ship their build output
         run: yarn check:packs
 
-      - name: Create Version Packages pull request or publish to npm
+      - name: Publish to npm and create GitHub releases
         uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
         with:
-          version: yarn version-packages
           publish: yarn release
           createGithubReleases: true
         env:
-          # Opens and updates the Version Packages PR (see the checkout step).
-          GITHUB_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN || secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           YARN_NPM_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           YARN_NPM_PUBLISH_PROVENANCE: "true"
