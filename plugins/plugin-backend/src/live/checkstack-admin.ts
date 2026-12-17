@@ -47,11 +47,20 @@ export class CheckstackAdmin {
     email: string;
     password: string;
   }): Promise<void> {
-    const response = await fetch(`${this.baseUrl}/api/auth/sign-in/email`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', origin: this.baseUrl },
-      body: JSON.stringify({ email, password }),
-    });
+    // Checkstack rate-limits sign-ins, and every live suite signs in once: wait
+    // out the window (Retry-After, else a few seconds) instead of failing.
+    let response: Response;
+    for (let attempt = 0; ; attempt += 1) {
+      response = await fetch(`${this.baseUrl}/api/auth/sign-in/email`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: this.baseUrl },
+        body: JSON.stringify({ email, password }),
+      });
+      if (response.status !== 429 || attempt >= 8) break;
+      const retryAfter = Number(response.headers.get('retry-after'));
+      const seconds = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 8;
+      await new Promise(resolve => setTimeout(resolve, Math.min(seconds, 30) * 1000));
+    }
     if (!response.ok) {
       throw new Error(`Checkstack admin sign-in failed: HTTP ${response.status}`);
     }

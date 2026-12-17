@@ -29,6 +29,21 @@ import {
   scriptedApi,
   type ScriptedApiOptions,
 } from '../plugins/plugin/src/entity/testApi';
+import { OverviewPage, type OverviewPageSection } from '../plugins/plugin/src/overview/OverviewPage';
+import { OverviewAnomaliesSection } from '../plugins/plugin/src/overview/AnomaliesSection';
+import { OverviewFleetHealthSection } from '../plugins/plugin/src/overview/FleetHealthSection';
+import { OverviewIncidentsSection } from '../plugins/plugin/src/overview/IncidentsSection';
+import { OverviewMaintenanceSection } from '../plugins/plugin/src/overview/MaintenanceSection';
+import { OverviewProblemsSection } from '../plugins/plugin/src/overview/ProblemsSection';
+import { OverviewSloSection } from '../plugins/plugin/src/overview/SloSection';
+import { OverviewSystemsSection } from '../plugins/plugin/src/overview/SystemsSection';
+import {
+  NOW as OVERVIEW_NOW,
+  overviewApi,
+  quietOverviewData,
+  rc11Descriptors,
+  type OverviewApiOptions,
+} from '../plugins/plugin/src/overview/testApi';
 import { WidgetRenderer } from '../plugins/plugin/src/renderer/WidgetRenderer';
 import {
   BarChart,
@@ -292,6 +307,45 @@ function CardsApi({
   return <ApiProvider apis={holder}>{children}</ApiProvider>;
 }
 
+function OverviewApiProvider({
+  options,
+  children,
+}: {
+  options: OverviewApiOptions;
+  children: ReactNode;
+}) {
+  const scripted = overviewApi(options);
+  const holder: ApiHolder = {
+    get: <T,>(ref: ApiRef<T>): T | undefined =>
+      ref.id === checkstackApiRef.id ? (scripted as unknown as T) : apiHolder.get(ref),
+  };
+  return <ApiProvider apis={holder}>{children}</ApiProvider>;
+}
+
+const overviewSections = (props: { bare?: boolean } = {}): OverviewPageSection[] => {
+  const common = { now: OVERVIEW_NOW, ...props };
+  return [
+    { key: 'overview-section:checkstack/fleet-health', width: 'full', element: <OverviewFleetHealthSection {...common} /> },
+    { key: 'overview-section:checkstack/systems', width: 'full', element: <OverviewSystemsSection {...common} /> },
+    { key: 'overview-section:checkstack/problems', element: <OverviewProblemsSection {...common} /> },
+    { key: 'overview-section:checkstack/anomalies', element: <OverviewAnomaliesSection {...common} /> },
+    { key: 'overview-section:checkstack/incidents', element: <OverviewIncidentsSection {...common} /> },
+    { key: 'overview-section:checkstack/maintenance', element: <OverviewMaintenanceSection {...common} /> },
+    { key: 'overview-section:checkstack/slo', element: <OverviewSloSection {...common} /> },
+  ];
+};
+
+function OverviewStates({ options }: { options: OverviewApiOptions }) {
+  return (
+    <OverviewApiProvider options={options}>
+      <div className="cardRow">
+        <OverviewProblemsSection now={OVERVIEW_NOW} />
+        <OverviewSloSection now={OVERVIEW_NOW} />
+      </div>
+    </OverviewApiProvider>
+  );
+}
+
 function CardRow({ only }: { only?: CardName[] }) {
   const show = (name: CardName) => !only || only.includes(name);
   const props = { entityRef: 'component:default/checkout-api', now: CARD_NOW };
@@ -398,6 +452,109 @@ function Gallery() {
             </CardsApi>
             end of the denied row
           </div>
+        </Shot>
+
+        <Shot name="overview-page">
+          <OverviewApiProvider options={{}}>
+            <OverviewPage sections={overviewSections()} />
+          </OverviewApiProvider>
+        </Shot>
+
+        <Shot name="overview-page-quiet">
+          <OverviewApiProvider options={{ data: quietOverviewData }}>
+            <OverviewPage sections={overviewSections()} />
+          </OverviewApiProvider>
+        </Shot>
+
+        <Shot name="overview-page-capped">
+          <OverviewApiProvider
+            options={{
+              truncated: ['healthcheck.systemsOverview', 'problems.openOverview'],
+            }}
+          >
+            <OverviewPage
+              filter={{ mineOnly: true }}
+              sections={overviewSections().filter(section => /systems|problems/.test(section.key))}
+            />
+          </OverviewApiProvider>
+        </Shot>
+
+        <Shot name="overview-page-rc11">
+          <OverviewApiProvider options={{ served: rc11Descriptors }}>
+            <OverviewPage sections={overviewSections()} />
+          </OverviewApiProvider>
+        </Shot>
+
+        <Shot name="overview-page-needs-connect">
+          <OverviewApiProvider options={{ connected: false }}>
+            <OverviewPage sections={overviewSections()} />
+          </OverviewApiProvider>
+        </Shot>
+
+        <Shot name="overview-page-no-access">
+          <OverviewApiProvider
+            options={{
+              denied: [
+                'healthcheck.fleetHealth',
+                'healthcheck.systemsOverview',
+                'problems.openOverview',
+                'anomaly.activeOverview',
+                'incident.activeOverview',
+                'maintenance.overview',
+                'slo.budgetOverview',
+              ],
+            }}
+          >
+            <OverviewPage sections={overviewSections()} />
+          </OverviewApiProvider>
+        </Shot>
+
+        <Shot name="overview-page-unreachable">
+          <OverviewApiProvider options={{ connectionError: 'Checkstack is unreachable' }}>
+            <OverviewPage sections={overviewSections()} />
+          </OverviewApiProvider>
+        </Shot>
+
+        <Shot name="overview-section-error">
+          <OverviewStates options={{ failing: ['problems.openOverview', 'slo.budgetOverview'] }} />
+        </Shot>
+
+        <Shot name="overview-section-unsupported">
+          <OverviewStates options={{ served: rc11Descriptors }} />
+        </Shot>
+
+        <Shot name="overview-section-needs-connect">
+          <OverviewStates options={{ connected: false }} />
+        </Shot>
+
+        <Shot name="overview-section-loading">
+          <OverviewStates options={{ hang: true }} />
+        </Shot>
+
+        <Shot name="overview-section-generic">
+          <OverviewStates
+            options={{
+              data: {
+                'problems.openOverview': { unexpected: true },
+                'slo.budgetOverview': { unexpected: true },
+              },
+            }}
+          />
+        </Shot>
+
+        <Shot name="overview-sections-home">
+          <OverviewApiProvider options={{}}>
+            <div className="homeGrid">
+              {overviewSections({ bare: true })
+                .filter(section => /fleet|incidents|problems|slo/.test(section.key))
+                .map(section => (
+                  <div className="homeCell" key={section.key}>
+                    <h3 className="shotTitle">{section.key.split('/')[1]}</h3>
+                    {section.element}
+                  </div>
+                ))}
+            </div>
+          </OverviewApiProvider>
         </Shot>
 
         <Shot name="entity-card">
