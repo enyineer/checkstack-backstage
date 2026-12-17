@@ -6,6 +6,7 @@ import {
 import { readCheckstackConfig } from './config';
 import { deriveKey } from './crypto';
 import { redirectUriFor } from './dcr';
+import { ActionsProxy } from './actions-proxy';
 import { EmbedProxy } from './embed-proxy';
 import { LinkReviewProxy } from './link-review-proxy';
 import { BACKSTAGE_OAUTH_REDIRECT_PATH } from '@checkstack/backstage-plugin-common';
@@ -53,6 +54,10 @@ export const checkstackPlugin = createBackendPlugin({
           fetchImpl: fetch,
           baseUrl: checkstackConfig.baseUrl,
         });
+        const actionsProxy = new ActionsProxy({
+          fetchImpl: fetch,
+          baseUrl: checkstackConfig.baseUrl,
+        });
         const redirectUri = redirectUriFor({
           backendBaseUrl: checkstackConfig.backendBaseUrl,
           redirectPath: BACKSTAGE_OAUTH_REDIRECT_PATH,
@@ -74,6 +79,7 @@ export const checkstackPlugin = createBackendPlugin({
             tokenStore,
             embedProxy,
             linkReviewProxy,
+            actionsProxy,
             fetchImpl: fetch,
             logger,
             httpAuth,

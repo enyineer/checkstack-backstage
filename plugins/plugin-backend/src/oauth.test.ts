@@ -56,6 +56,30 @@ describe('buildAuthorizationUrl', () => {
   });
 });
 
+describe('link management scope', () => {
+  const buildScope = ({ manageLinks }: { manageLinks: boolean }) =>
+    new URL(
+      buildAuthorizationUrl({
+        baseUrl: 'https://checkstack.example.com',
+        clientId: 'cid',
+        redirectUri: 'https://backstage.example.com/api/checkstack/oauth/callback',
+        state: 'st',
+        codeChallenge: 'ch',
+        manageLinks,
+      }),
+    ).searchParams.get('scope');
+
+  it('asks only for the one catalog.system.manage rule on top of the read-only set', () => {
+    expect(buildScope({ manageLinks: true })).toBe(
+      'openid offline_access checkstack:read checkstack:write:none catalog.system.manage',
+    );
+  });
+
+  it('stays read-only when link management is off', () => {
+    expect(buildScope({ manageLinks: false })).not.toContain('catalog.system.manage');
+  });
+});
+
 describe('token operations', () => {
   it('exchanges a code with client_secret_basic', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];

@@ -15,6 +15,7 @@ import {
 import { isWidgetDataEmpty } from '../renderer/resolve';
 import { deriveWidgetViewState, type WidgetViewState } from '../renderer/state';
 import { openConnectPopup } from './connectPopup';
+import { CHECKSTACK_CONNECTED_EVENT } from '../entity/useConnect';
 
 /**
  * The data layer every widget surface shares.
@@ -58,6 +59,12 @@ export interface UseWidgetSurfaceOptions {
   emptySubject?: string;
   /** Called after a successful Connect, in addition to reloading the widgets. */
   onConnected?: () => void;
+  /**
+   * Narrow the surface's widgets before any is read. A host that renders one
+   * widget passes this so the others (instance-scope ones can be expensive)
+   * are never resolved. Must be referentially stable.
+   */
+  select?: (descriptors: WidgetDescriptor[]) => WidgetDescriptor[];
 }
 
 const resolveWidget = async ({
@@ -115,6 +122,7 @@ export function useWidgetSurface({
   environment = 'production',
   emptySubject,
   onConnected,
+  select,
 }: UseWidgetSurfaceOptions): WidgetSurfaceResult {
   const api = useApi(checkstackApiRef);
   const [status, setStatus] = useState<WidgetSurfaceStatus>('loading');
@@ -134,6 +142,8 @@ export function useWidgetSurface({
       openConnectPopup({
         authorizationUrl,
         onConnected: () => {
+          // Tell the other Checkstack surfaces on the page (the cards) too.
+          window.dispatchEvent(new Event(CHECKSTACK_CONNECTED_EVENT));
           reload();
           onConnected?.();
         },
@@ -143,6 +153,12 @@ export function useWidgetSurface({
       setConnecting(false);
     }
   }, [api, reload, onConnected]);
+
+  // Another Checkstack surface on the page connected the viewer: read again.
+  useEffect(() => {
+    window.addEventListener(CHECKSTACK_CONNECTED_EVENT, reload);
+    return () => window.removeEventListener(CHECKSTACK_CONNECTED_EVENT, reload);
+  }, [reload]);
 
   useEffect(() => {
     let cancelled = false;
@@ -171,7 +187,7 @@ export function useWidgetSurface({
           environment,
         });
         const resolved: ResolvedWidget[] = [];
-        for (const descriptor of descriptors) {
+        for (const descriptor of select ? select(descriptors) : descriptors) {
           resolved.push(
             await resolveWidget({
               descriptor,
@@ -202,7 +218,7 @@ export function useWidgetSurface({
     return () => {
       cancelled = true;
     };
-  }, [api, surface, entityRef, environment, emptySubject, nonce]);
+  }, [api, surface, entityRef, environment, emptySubject, select, nonce]);
 
   return { status, widgets, errorMessage, reload, connect, connecting };
 }

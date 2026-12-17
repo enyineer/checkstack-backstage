@@ -1,0 +1,346 @@
+/*
+ * The Checkstack entity cards. Every value is a BUI token or a `--cs-*` tone
+ * variable (renderer/tokens.css); there is no colour literal. Each section has
+ * its own shape: a check list with a result strip (health), a count with alert
+ * rows (problems), a two-lane timeline (incidents and maintenance) and a budget
+ * meter (SLO).
+ */
+.card {
+  min-width: 0;
+}
+.headerRow {
+  display: flex;
+  align-items: center;
+  gap: var(--bui-space-3);
+  width: 100%;
+  min-width: 0;
+}
+.headerIcon {
+  flex: none;
+  color: var(--cs-tone-fg, var(--bui-fg-secondary));
+}
+.headerText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.headerSubtitle {
+  color: var(--bui-fg-secondary);
+  font-size: var(--bui-font-size-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bui-space-1);
+  flex: none;
+  border-radius: var(--bui-radius-full);
+  padding: 0 var(--bui-space-2);
+  font-size: var(--bui-font-size-2);
+  font-weight: var(--bui-font-weight-bold);
+  border: 1px solid var(--cs-tone-border, var(--bui-border-1));
+  color: var(--cs-tone-fg, var(--bui-fg-primary));
+  background: var(--cs-tone-bg, var(--bui-bg-neutral-2));
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-3);
+}
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--bui-space-3);
+  row-gap: var(--bui-space-1);
+  font-size: var(--bui-font-size-2);
+  color: var(--bui-fg-secondary);
+}
+.footerLink {
+  color: var(--bui-fg-info);
+  white-space: nowrap;
+}
+.muted {
+  color: var(--bui-fg-secondary);
+  font-size: var(--bui-font-size-3);
+}
+.sub {
+  color: var(--bui-fg-secondary);
+  font-size: var(--bui-font-size-2);
+}
+.stateBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-2);
+  align-items: flex-start;
+}
+
+/* An all-clear: the positive empty state of problems, incidents and maintenance. */
+.allClear {
+  display: flex;
+  align-items: center;
+  gap: var(--bui-space-3);
+  padding: var(--bui-space-3);
+  border-radius: var(--bui-radius-2);
+  border: 1px solid var(--cs-tone-border);
+  background: var(--cs-tone-bg);
+  color: var(--cs-tone-fg);
+}
+.allClearText {
+  display: flex;
+  flex-direction: column;
+  color: var(--bui-fg-primary);
+}
+
+/* ── Health: result strip + check list ──────────────────────────────────── */
+.strip {
+  display: flex;
+  gap: 3px;
+  height: 0.5rem;
+  width: 100%;
+}
+.stripCell {
+  flex: 1;
+  min-width: 4px;
+  border-radius: var(--bui-radius-1);
+  background: var(--cs-tone-fg, var(--bui-bg-neutral-3));
+}
+.checkList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.checkRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--bui-space-3);
+  padding: var(--bui-space-2) 0;
+  border-top: 1px solid var(--bui-border-1);
+}
+.checkRow:first-child {
+  border-top: 0;
+}
+.checkName {
+  color: var(--bui-fg-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.checkMeta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.2;
+}
+.checkResult {
+  color: var(--cs-tone-fg, var(--bui-fg-primary));
+  font-weight: var(--bui-font-weight-bold);
+  font-size: var(--bui-font-size-3);
+}
+.dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: var(--bui-radius-full);
+  background: var(--cs-tone-fg, var(--bui-fg-secondary));
+  box-shadow: 0 0 0 2px var(--cs-tone-bg, transparent);
+}
+
+/* ── Problems: count + alert rows ───────────────────────────────────────── */
+.countRow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--bui-space-2);
+}
+.count {
+  font-size: var(--bui-font-size-9, 2.25rem);
+  line-height: 1;
+  font-weight: var(--bui-font-weight-bold);
+  color: var(--cs-tone-fg, var(--bui-fg-primary));
+}
+.alertList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.alertRow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--bui-space-2) var(--bui-space-3);
+  border-radius: var(--bui-radius-2);
+  background: var(--cs-tone-bg, var(--bui-bg-neutral-2));
+  border-left: 3px solid var(--cs-tone-fg, var(--bui-border-2));
+}
+.alertTitle {
+  color: var(--bui-fg-primary);
+  font-weight: var(--bui-font-weight-bold);
+  font-size: var(--bui-font-size-3);
+}
+
+/* ── Incidents and maintenance: a two-lane timeline ─────────────────────── */
+.lane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-2);
+}
+.laneLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--bui-space-2);
+  font-size: var(--bui-font-size-2);
+  color: var(--bui-fg-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-3);
+  margin: 0;
+  padding: 0 0 0 var(--bui-space-4);
+  list-style: none;
+  border-left: 2px solid var(--bui-border-1);
+}
+.timelineItem {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.timelineItem::before {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--bui-space-4) - 6px);
+  top: 0.35rem;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: var(--bui-radius-full);
+  background: var(--cs-tone-fg, var(--bui-fg-secondary));
+  box-shadow: 0 0 0 3px var(--bui-bg-neutral-1);
+}
+.timelineTitle {
+  color: var(--bui-fg-primary);
+  font-weight: var(--bui-font-weight-bold);
+  font-size: var(--bui-font-size-3);
+}
+.timelineMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bui-space-2);
+  color: var(--bui-fg-secondary);
+  font-size: var(--bui-font-size-2);
+}
+
+/* ── SLO: budget meter ──────────────────────────────────────────────────── */
+.budget {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-2);
+}
+.budgetFigure {
+  display: flex;
+  align-items: baseline;
+  gap: var(--bui-space-2);
+}
+.meter {
+  position: relative;
+  height: 0.75rem;
+  width: 100%;
+  border-radius: var(--bui-radius-full);
+  background: var(--bui-bg-neutral-2);
+  border: 1px solid var(--bui-border-2);
+  overflow: hidden;
+}
+.meterFill {
+  height: 100%;
+  border-radius: var(--bui-radius-full);
+  background: var(--cs-tone-fg, var(--bui-accent-bg));
+}
+.meterScale {
+  display: flex;
+  justify-content: space-between;
+  color: var(--bui-fg-secondary);
+  font-size: var(--bui-font-size-2);
+}
+
+/* ── The tab around the cards ───────────────────────────────────────────── */
+.sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: var(--bui-space-4);
+  align-items: start;
+}
+
+/* ── Health: a check's recent runs ──────────────────────────────────────── */
+.historyStrip {
+  display: flex;
+  gap: 2px;
+  height: 0.4rem;
+  margin-top: var(--bui-space-1);
+  max-width: 12rem;
+}
+.historyCell {
+  flex: 1;
+  min-width: 2px;
+  border-radius: var(--bui-radius-1);
+  background: var(--cs-tone-fg, var(--bui-bg-neutral-3));
+}
+
+/* ── SLO: burn ──────────────────────────────────────────────────────────── */
+.burnList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--bui-border-1);
+}
+.burnRow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--bui-space-2) 0;
+  border-bottom: 1px solid var(--bui-border-1);
+}
+.burnRow:last-child {
+  border-bottom: 0;
+}
+.burnHead {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--bui-space-2);
+  font-size: var(--bui-font-size-3);
+  color: var(--bui-fg-primary);
+}
+.burnLabel {
+  color: var(--cs-tone-fg, var(--bui-fg-secondary));
+  font-size: var(--bui-font-size-2);
+}
+
+/* ── Problems: the anomaly lane ─────────────────────────────────────────── */
+.anomalyList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.anomalyRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--bui-space-2);
+  font-size: var(--bui-font-size-3);
+}

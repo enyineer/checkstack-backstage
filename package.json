@@ -22,7 +22,10 @@
     "version-packages": "changeset version && yarn install --mode=update-lockfile",
     "release": "changeset publish",
     "check:changesets": "node scripts/check-changesets.mts",
-    "test:scripts": "node --test --test-reporter=spec scripts/*.test.mts"
+    "test:scripts": "node --test --test-reporter=spec scripts/*.test.mts scripts/live/*.test.mts",
+    "test:live": "backstage-cli repo test --watchAll=false --testPathPatterns 'live[.]test[.]ts$'",
+    "test:live:docker": "node scripts/live/run.mts",
+    "sync:contract": "node scripts/sync-contract.mts"
   },
   "workspaces": [
     "plugins/*"
@@ -64,5 +67,13 @@
     "websocket-driver": "^0.8.3"
   },
   "prettier": "@backstage/cli/config/prettier",
-  "packageManager": "yarn@4.13.0"
+  "packageManager": "yarn@4.13.0",
+  "dependenciesMeta": {
+    "better-sqlite3@13.2.0": {
+      "built": false
+    },
+    "cpu-features": {
+      "built": false
+    }
+  }
 }

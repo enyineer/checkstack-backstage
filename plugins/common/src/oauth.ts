@@ -57,6 +57,84 @@ export const BACKSTAGE_OAUTH_SCOPES = [
 ] as const;
 
 /**
+ * The ONE access rule the link review's Link / Reject / Restore actions need
+ * (`catalog.system.manage`, the gate of `acceptSuggestedLink`, `rejectEntityLink`
+ * and `restoreEntityLink`). Checkstack scopes are access-rule ids, so a deployment
+ * that turns link management on asks for exactly this rule on top of the
+ * read-only set, never the broad `checkstack:write` bundle.
+ */
+export const BACKSTAGE_OAUTH_LINK_MANAGE_SCOPE = 'catalog.system.manage';
+
+/**
+ * The access rules the scaffolder actions need on top of the read-only set:
+ * creating a system and attaching it to groups and links
+ * (`catalog.system.manage`), attaching it to environments
+ * (`catalog.environment.manage`: a rule-scoped token does not get the
+ * "manage the parent system" path Checkstack allows a full session) and
+ * creating a health check on it (`healthcheck.healthcheck.manage`). Like the link-management rule, these are
+ * Checkstack access-rule scopes, never the broad `checkstack:write` bundle, and
+ * Checkstack still applies the template runner's own access to every call.
+ */
+export const BACKSTAGE_OAUTH_SCAFFOLDER_SCOPES = [
+  'catalog.system.manage',
+  'catalog.environment.manage',
+  'healthcheck.healthcheck.manage',
+] as const;
+
+/**
+ * The scopes the connection requests. Read-only unless `manageLinks` (the link
+ * review's rule) or `scaffolderActions` (the rules the scaffolder actions need)
+ * is on, in which case exactly those rules are added.
+ */
+export function backstageOauthScopes({
+  manageLinks,
+  scaffolderActions = false,
+}: {
+  manageLinks: boolean;
+  scaffolderActions?: boolean;
+}): string[] {
+  const scopes: string[] = [...BACKSTAGE_OAUTH_SCOPES];
+  if (manageLinks) scopes.push(BACKSTAGE_OAUTH_LINK_MANAGE_SCOPE);
+  if (scaffolderActions) {
+    for (const scope of BACKSTAGE_OAUTH_SCAFFOLDER_SCOPES) {
+      if (!scopes.includes(scope)) scopes.push(scope);
+    }
+  }
+  return scopes;
+}
+
+/**
+ * Whether granted scopes let the viewer run the scaffolder actions: every rule
+ * of {@link BACKSTAGE_OAUTH_SCAFFOLDER_SCOPES}, or the full `checkstack:write`
+ * bundle an operator may have granted.
+ */
+export function scopesAllowScaffolderActions({
+  scopes,
+}: {
+  scopes: readonly string[];
+}): boolean {
+  return (
+    scopes.includes('checkstack:write') ||
+    BACKSTAGE_OAUTH_SCAFFOLDER_SCOPES.every(scope => scopes.includes(scope))
+  );
+}
+
+/**
+ * Whether granted scopes let the viewer manage links: the dedicated rule, or the
+ * full `checkstack:write` bundle an operator may have granted.
+ */
+export function scopesAllowLinkManagement({
+  scopes,
+}: {
+  scopes: readonly string[];
+}): boolean {
+  return (
+    scopes.includes(BACKSTAGE_OAUTH_LINK_MANAGE_SCOPE) ||
+    scopes.includes('checkstack:write')
+  );
+}
+
+/**
  * The Backstage config keys of the pre-registered static client fallback, used
  * when DCR is off. The setup checker names the active method.
  */

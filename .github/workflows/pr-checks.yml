@@ -8,6 +8,9 @@ name: PR Checks
 #   security_deps ── checks (typecheck, lint, test, build, package contents,
 #                            changeset validation)
 #   workflows        (actionlint + zizmor on .github)
+#   contract         (the plugin's contract suite against the newest
+#                     Checkstack release candidate; also runs daily, see
+#                     checkstack-contract.yml)
 #   changesets       (informational PR comment; not part of the report)
 #   report           (aggregates everything)
 
@@ -134,6 +137,34 @@ jobs:
           docker run --rm -e GH_TOKEN -v "$PWD:/repo" -w /repo "$ZIZMOR_IMAGE" \
             --min-severity low --format plain .github
 
+  # The drift guard. Starts the newest Checkstack release or release-candidate
+  # image (ghcr.io/enyineer/checkstack) with Postgres and runs the plugin's
+  # contract suite against it: every procedure schema the plugin parses, the
+  # OAuth endpoints and scopes, the widget layout schema, then a real DCR +
+  # OAuth + import + widget + link-review run through the plugin's own code. Set
+  # the repository variable CHECKSTACK_IMAGE_TAG to pin a tag. It fails when
+  # Checkstack changes a contract the plugin depends on, so a Checkstack release
+  # can break this check without any change here; the daily run (see
+  # checkstack-contract.yml) reports that as an issue.
+  contract:
+    name: Checkstack contract (newest release candidate)
+    needs: security_deps
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Node and install dependencies
+        uses: ./.github/actions/yarn-install
+
+      - name: Contract suite against the live Checkstack
+        run: yarn test:live:docker
+        env:
+          CHECKSTACK_IMAGE_TAG: ${{ vars.CHECKSTACK_IMAGE_TAG }}
+
   # Informational: comments on the PR with every published package that has a
   # code change but no changeset (and removes the comment once covered). The
   # ignore list is read from the BASE branch, so a PR cannot widen it.
@@ -162,7 +193,7 @@ jobs:
   report:
     name: Report
     if: always()
-    needs: [security_deps, checks, workflows]
+    needs: [security_deps, checks, workflows, contract]
     runs-on: ubuntu-latest
     steps:
       - name: Every gate passed

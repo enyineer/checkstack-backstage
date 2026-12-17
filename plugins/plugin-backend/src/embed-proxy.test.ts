@@ -47,6 +47,70 @@ describe('EmbedProxy', () => {
     });
   });
 
+  it('sends the overview filter of an instance widget to Checkstack, as the viewer', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetchImpl = (async (url: string | URL, init?: RequestInit) => {
+      calls.push({ url: String(url), init });
+      return jsonResponse({
+        status: 200,
+        body: {
+          json: {
+            widgetId: 'healthcheck.fleetHealth',
+            data: { total: 1 },
+            freshAt: '2026-12-17T12:00:00.000Z',
+            openUrl: '/systems',
+            truncated: false,
+          },
+        },
+      });
+    }) as typeof fetch;
+
+    await proxy({ fetchImpl }).resolveWidgetData({
+      accessToken: 'viewer-token',
+      input: {
+        widgetId: 'healthcheck.fleetHealth',
+        entityRef: 'user:default/alex',
+        environment: 'production',
+        filter: { groupId: 'g1', mineOnly: true },
+      },
+    });
+
+    expect(calls[0].url).toBe('https://checkstack.example.com/api/embed/v1/resolveWidgetData');
+    expect(JSON.parse(String(calls[0].init?.body))).toEqual({
+      json: {
+        widgetId: 'healthcheck.fleetHealth',
+        entityRef: 'user:default/alex',
+        environment: 'production',
+        filter: { groupId: 'g1', mineOnly: true },
+      },
+    });
+  });
+
+  it('keeps the scope of an instance widget in the descriptor', async () => {
+    const fetchImpl = (async () =>
+      jsonResponse({
+        status: 200,
+        body: {
+          json: [
+            {
+              id: 'healthcheck.fleetHealth',
+              surface: 'home',
+              title: 'Fleet health',
+              scope: 'instance',
+              appliesTo: {},
+              environment: 'production',
+              layout: { version: 1, root: { type: 'text', markdown: 'ok' } },
+            },
+          ],
+        },
+      })) as typeof fetch;
+    const [widget] = await proxy({ fetchImpl }).listWidgets({
+      accessToken: 't',
+      input: { surface: 'home', entityRef: 'user:default/alex', environment: 'production' },
+    });
+    expect(widget.scope).toBe('instance');
+  });
+
   it('maps 401 to an unauthorized error', async () => {
     const fetchImpl = (async () => new Response('', { status: 401 })) as typeof fetch;
     await expect(

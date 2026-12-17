@@ -1,0 +1,246 @@
+/*
+ * The Checkstack overview sections. Every value is a BUI token or a `--cs-*`
+ * tone variable (renderer/tokens.css); there is no colour literal. Each section
+ * has its own shape: a segmented status bar (fleet health), a searchable table
+ * (systems), alert rows (problems), signal rows (anomalies), a severity
+ * timeline (incidents), two lanes (maintenance) and budget meters (SLO).
+ */
+.card {
+  background: var(--bui-bg-neutral-1);
+}
+
+/* ── The page ───────────────────────────────────────────────────────────── */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-4);
+}
+.pageIntro {
+  color: var(--bui-fg-secondary);
+  font-size: var(--bui-font-size-3);
+}
+.sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: var(--bui-space-4);
+  align-items: start;
+}
+.wide {
+  grid-column: 1 / -1;
+}
+
+/* ── Fleet health: total + segmented bar + legend ───────────────────────── */
+.fleetTotal {
+  display: flex;
+  align-items: baseline;
+  gap: var(--bui-space-2);
+}
+.fleetBar {
+  display: flex;
+  height: 0.9rem;
+  width: 100%;
+  gap: 2px;
+  border-radius: var(--bui-radius-full);
+  overflow: hidden;
+}
+.fleetSegment {
+  background: var(--cs-tone-fg, var(--bui-bg-neutral-3));
+  min-width: 4px;
+}
+.legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--bui-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: var(--bui-space-2);
+  padding: var(--bui-space-2);
+  border-radius: var(--bui-radius-2);
+  background: var(--bui-bg-neutral-2);
+  font-size: var(--bui-font-size-3);
+}
+.legendCount {
+  margin-left: auto;
+  font-weight: var(--bui-font-weight-bold);
+  color: var(--bui-fg-primary);
+}
+
+/* ── Systems: toolbar + table + pager ───────────────────────────────────── */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bui-space-2);
+}
+.toolbarSearch {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.filterChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bui-space-1);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bui-space-1);
+  padding: 0 var(--bui-space-2);
+  border-radius: var(--bui-radius-full);
+  border: 1px solid var(--bui-border-2);
+  background: var(--bui-bg-neutral-1);
+  color: var(--bui-fg-primary);
+  font-size: var(--bui-font-size-2);
+  cursor: pointer;
+}
+.chip[aria-pressed='true'] {
+  border-color: var(--cs-tone-border, var(--bui-border-2));
+  background: var(--cs-tone-bg, var(--bui-bg-neutral-3));
+  color: var(--cs-tone-fg, var(--bui-fg-primary));
+  font-weight: var(--bui-font-weight-bold);
+}
+.systemTable {
+  width: 100%;
+  border-collapse: collapse;
+}
+.systemTable th {
+  text-align: left;
+  color: var(--bui-fg-secondary);
+  font-size: var(--bui-font-size-2);
+  font-weight: var(--bui-font-weight-regular);
+  padding: var(--bui-space-1) var(--bui-space-2);
+  border-bottom: 1px solid var(--bui-border-1);
+}
+.systemTable td {
+  padding: var(--bui-space-2);
+  border-bottom: 1px solid var(--bui-border-1);
+  font-size: var(--bui-font-size-3);
+}
+.systemName {
+  display: flex;
+  align-items: center;
+  gap: var(--bui-space-2);
+  min-width: 0;
+}
+.systemLink {
+  color: var(--bui-fg-info);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bui-space-2);
+  color: var(--bui-fg-secondary);
+  font-size: var(--bui-font-size-2);
+}
+.pagerButtons {
+  display: flex;
+  gap: var(--bui-space-1);
+}
+
+/* ── Anomalies: signal rows ─────────────────────────────────────────────── */
+.signalList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.signalRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--bui-space-3);
+  padding: var(--bui-space-2) 0;
+  border-top: 1px solid var(--bui-border-1);
+}
+.signalRow:first-child {
+  border-top: 0;
+}
+.signalMain {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.rowLink {
+  color: var(--bui-fg-primary);
+  font-weight: var(--bui-font-weight-bold);
+  font-size: var(--bui-font-size-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+a.rowLink:hover {
+  color: var(--bui-fg-info);
+}
+
+/* ── Incidents: severity timeline cards ─────────────────────────────────── */
+.incidentList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.incidentRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-1);
+  padding: var(--bui-space-3);
+  border-radius: var(--bui-radius-2);
+  border: 1px solid var(--cs-tone-border, var(--bui-border-1));
+  border-left: 4px solid var(--cs-tone-fg, var(--bui-border-2));
+  background: var(--bui-bg-neutral-1);
+}
+.incidentHead {
+  display: flex;
+  align-items: center;
+  gap: var(--bui-space-2);
+  flex-wrap: wrap;
+}
+.systemChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bui-space-1);
+}
+.systemChip {
+  padding: 0 var(--bui-space-2);
+  border-radius: var(--bui-radius-full);
+  background: var(--bui-bg-neutral-2);
+  color: var(--bui-fg-secondary);
+  font-size: var(--bui-font-size-2);
+}
+
+/* ── SLO: budget meters ─────────────────────────────────────────────────── */
+.sloRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bui-space-1);
+  padding: var(--bui-space-2) 0;
+  border-top: 1px solid var(--bui-border-1);
+}
+.sloRow:first-child {
+  border-top: 0;
+}
+.sloHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--bui-space-2);
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

@@ -1,6 +1,9 @@
-import type { WidgetDescriptor } from '@checkstack/backstage-plugin-common';
+import {
+  CHECKSTACK_WIDGET_IDS,
+  type WidgetDescriptor,
+} from '@checkstack/backstage-plugin-common';
 
-import { pickWidget } from './HomeWidgets';
+import { HOME_WIDGETS, pickWidget } from './HomeWidgets';
 import type { ResolvedWidget } from './useWidgetSurface';
 
 /**
@@ -36,6 +39,8 @@ const widgets = [
   widget('catalog.mySystems'),
   widget('maintenance.upcomingHome'),
   widget('slo.budgetHome'),
+  widget('healthcheck.recentRuns'),
+  widget('dashboards.saved'),
 ];
 
 describe('pickWidget', () => {
@@ -59,5 +64,28 @@ describe('pickWidget', () => {
 
   it('returns undefined when nothing matches', () => {
     expect(pickWidget({ widgets, widgetId: 'nonexistent' })).toBeUndefined();
+  });
+});
+
+describe('HOME_WIDGETS', () => {
+  it('names every home widget Checkstack serves by its exact id', () => {
+    for (const entry of HOME_WIDGETS) {
+      expect(pickWidget({ widgets, widgetId: entry.widgetId })?.descriptor.id).toBe(
+        entry.widgetId,
+      );
+    }
+    // The home widgets this plugin registers are exactly the ones the contract
+    // suite asserts Checkstack still serves.
+    expect(HOME_WIDGETS.map(entry => entry.widgetId)).toEqual([
+      ...CHECKSTACK_WIDGET_IDS.home,
+    ]);
+  });
+
+  it('falls back to the short hint when an exact id was renamed', () => {
+    const renamed = [widget('healthcheck.latestRuns')];
+    expect(pickWidget({ widgets: renamed, widgetId: 'healthcheck.recentRuns' })).toBeUndefined();
+    expect(pickWidget({ widgets: renamed, widgetId: 'runs' })?.descriptor.id).toBe(
+      'healthcheck.latestRuns',
+    );
   });
 });

@@ -24,7 +24,7 @@ test('every element and every surface, light and dark', async ({ page }) => {
   const shots = page.locator('[data-shot]');
   await expect(shots.first()).toBeVisible();
   const count = await shots.count();
-  expect(count).toBeGreaterThanOrEqual(20);
+  expect(count).toBeGreaterThanOrEqual(60);
 
   if (shotsDir) {
     mkdirSync(shotsDir, { recursive: true });
@@ -53,9 +53,58 @@ test('every element and every surface, light and dark', async ({ page }) => {
     expect(names).toContain(`${surface}-dark`);
   }
 
+  // rc.12 entity widgets: history strips, anomalies and burn show up.
+  const rc12 = page.locator('[data-shot="entity-cards-rc12-light"]');
+  await expect(rc12.locator('[data-testid="cs-check-history"]')).toHaveCount(2);
+  await expect(rc12.locator('[data-testid="cs-anomalies"]')).toHaveCount(1);
+  await expect(rc12.locator('[data-testid="cs-slo-burn"]')).toHaveCount(1);
+
+  // The overview: every section renders in its own shape, and each outcome that
+  // is not data stays distinct (an error is never an empty section; an older
+  // Checkstack is a note, not an error; a viewer who may read nothing gets one
+  // note instead of seven empty cards).
+  const overview = (shot: string) => page.locator(`[data-shot="${shot}-light"]`);
+  for (const name of ['fleetHealth', 'systems', 'problems', 'anomalies', 'incidents', 'maintenance', 'slo']) {
+    await expect(overview('overview-page').locator(`[data-section="${name}"]`)).toHaveCount(1);
+  }
+  await expect(overview('overview-page-quiet').locator('[data-testid="cs-empty"]')).not.toHaveCount(0);
+  await expect(overview('overview-page-rc11').locator('[data-testid="cs-overview-unsupported"]')).toHaveCount(1);
+  await expect(overview('overview-page-rc11').locator('[data-testid="cs-error"]')).toHaveCount(0);
+  await expect(overview('overview-page-needs-connect').locator('[data-testid="cs-connect"]')).toHaveCount(1);
+  await expect(overview('overview-page-no-access').locator('[data-testid="cs-overview-no-access"]')).toHaveCount(1);
+  await expect(overview('overview-page-no-access').locator('[data-section]')).toHaveCount(0);
+  await expect(overview('overview-page-unreachable').locator('[data-testid="cs-error"]')).toHaveCount(1);
+  await expect(overview('overview-page-capped').locator('[data-testid="cs-overview-truncated"]')).toHaveCount(2);
+  await expect(overview('overview-section-error').locator('[data-testid="cs-error"]')).toHaveCount(2);
+  await expect(overview('overview-section-error').locator('[data-testid="cs-empty"]')).toHaveCount(0);
+  await expect(overview('overview-section-unsupported').locator('[data-testid="cs-unsupported"]')).toHaveCount(2);
+  await expect(overview('overview-section-generic').locator('[data-testid="cs-generic"]')).toHaveCount(2);
+
   // The denied state renders nothing at all.
   const denied = page.locator('[data-shot="states-light"] .deniedNote > div');
   await expect(denied).toHaveCount(0);
+
+  // The Checkstack cards: every section renders, in its own shape, and each
+  // outcome that is not data stays distinct (never an empty card on a failure).
+  const section = (shot: string, name: string) =>
+    page.locator(`[data-shot="${shot}-light"] [data-section="${name}"]`);
+  for (const name of ['health', 'problems', 'incidents', 'slo']) {
+    await expect(section('entity-cards', name)).toHaveCount(1);
+    await expect(section('entity-cards-error', name)).toHaveAttribute('data-state', /ready|error/);
+  }
+  await expect(page.locator('[data-shot="entity-cards-error-light"] [data-testid="cs-error"]').first()).toBeVisible();
+  await expect(
+    page.locator('[data-shot="entity-cards-not-linked-light"] [data-testid="cs-not-linked"]'),
+  ).toHaveCount(2);
+  await expect(
+    page.locator('[data-shot="entity-cards-needs-connect-light"] [data-testid="cs-connect"]'),
+  ).toHaveCount(1);
+  await expect(
+    page.locator('[data-shot="entity-cards-quiet-light"] [data-testid="cs-empty"]'),
+  ).not.toHaveCount(0);
+  await expect(
+    page.locator('[data-shot="entity-cards-denied-light"] [data-section]'),
+  ).toHaveCount(0);
 
   expect(pageErrors).toEqual([]);
   if (shotsDir) {

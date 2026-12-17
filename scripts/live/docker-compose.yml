@@ -1,0 +1,45 @@
+# The Checkstack under test for the contract suite (see ./README.md). Everything
+# is a variable so `run.mts` can pick the image tag, the port and fresh secrets;
+# nothing here is a real credential.
+name: ${COMPOSE_PROJECT_NAME:-checkstack-contract}
+
+services:
+  checkstack:
+    image: ghcr.io/enyineer/checkstack:${CHECKSTACK_IMAGE_TAG}
+    environment:
+      DATABASE_URL: postgresql://checkstack:checkstack@postgres:5432/checkstack
+      BASE_URL: http://localhost:${CHECKSTACK_PORT}
+      ENCRYPTION_MASTER_KEY: ${CHECKSTACK_ENCRYPTION_MASTER_KEY}
+      BETTER_AUTH_SECRET: ${CHECKSTACK_AUTH_SECRET}
+      LOG_LEVEL: info
+    ports:
+      - "127.0.0.1:${CHECKSTACK_PORT}:3000"
+    # Lets Checkstack reach the stub Backstage catalog the suite serves on the
+    # host (Checkstack refuses loopback egress, a docker host alias is allowed).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # Script sandbox relaxations Checkstack documents for its own compose file;
+    # the suite never runs user scripts.
+    security_opt:
+      - seccomp=unconfined
+      - systempaths=unconfined
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bun -e \"const r = await fetch('http://localhost:3000/api/auth/ok'); process.exit(r.ok ? 0 : 1)\""]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: checkstack
+      POSTGRES_PASSWORD: checkstack
+      POSTGRES_DB: checkstack
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U checkstack"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

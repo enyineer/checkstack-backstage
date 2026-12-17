@@ -1,0 +1,123 @@
+name: Checkstack Contract
+
+# Daily drift guard against the NEWEST Checkstack release candidate, decoupled
+# from PRs so a Checkstack release that changes a contract the plugins depend on
+# surfaces even when nobody opens a PR here. It runs the same suite as the
+# `contract` job in pr-checks.yml (`yarn test:live:docker`): it resolves the
+# newest `ghcr.io/enyineer/checkstack` release or release-candidate tag, starts
+# it with Postgres, and runs the live contract suite against it. A failure
+# upserts one tracking issue; the next green run closes it.
+#
+# Run it by hand with a tag to check a specific build:
+#   gh workflow run checkstack-contract.yml -f image_tag=1.0.0-rc.12
+
+on:
+  schedule:
+    # Daily at 07:00 UTC (after the 06:00 security maintenance run).
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Checkstack image tag to test (empty = the newest release or release candidate)"
+        required: false
+        default: ""
+
+concurrency:
+  group: checkstack-contract
+  cancel-in-progress: true
+
+# Nothing by default: every job names exactly the scopes it needs.
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  contract:
+    name: Contract suite against the newest Checkstack
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.suite.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Node and install dependencies
+        uses: ./.github/actions/yarn-install
+
+      - name: Contract suite against the live Checkstack
+        id: suite
+        run: |
+          set -o pipefail
+          yarn test:live:docker 2>&1 | tee /tmp/contract.log
+          sed -n 's/^Checkstack image: ghcr.io\/enyineer\/checkstack://p' /tmp/contract.log | head -1 | sed 's/^/tag=/' >> "$GITHUB_OUTPUT"
+        env:
+          CHECKSTACK_IMAGE_TAG: ${{ inputs.image_tag || vars.CHECKSTACK_IMAGE_TAG }}
+
+  # Keep one open issue per drift, and close it once the suite is green again.
+  tracking:
+    name: Tracking issue
+    if: always() && github.event_name == 'schedule' && needs.contract.result != 'cancelled'
+    needs: contract
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Upsert or close the tracking issue
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          RESULT: ${{ needs.contract.result }}
+          TAG: ${{ needs.contract.outputs.tag }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const marker = '<!-- checkstack-contract -->';
+            const label = 'checkstack-contract';
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const open = (await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'open', labels: label, per_page: 100,
+            })).filter((issue) => issue.body?.includes(marker));
+
+            if (process.env.RESULT === 'success') {
+              for (const issue of open) {
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number: issue.number,
+                  body: `The contract suite passes again against Checkstack ${process.env.TAG}: closing automatically. ${runUrl}`,
+                });
+                await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' });
+              }
+              return;
+            }
+
+            const body = [
+              marker,
+              '',
+              `The daily contract suite **failed** against Checkstack \`${process.env.TAG || 'the newest release candidate'}\`.`,
+              'A contract the plugins depend on changed (a procedure schema, an OAuth endpoint or scope, a',
+              'widget id or the widget layout schema), or Checkstack misbehaves. Read the failing assertions in the',
+              `[run](${runUrl}), then update the plugin (\`yarn sync:contract\` refreshes the vendored widget schema) or`,
+              'report it in Checkstack.',
+              '',
+              `_Last updated: ${new Date().toISOString()}._`,
+            ].join('\n');
+
+            if (open.length > 0) {
+              await github.rest.issues.update({ owner, repo, issue_number: open[0].number, body });
+              return;
+            }
+            try {
+              await github.rest.issues.getLabel({ owner, repo, name: label });
+            } catch {
+              await github.rest.issues.createLabel({ owner, repo, name: label, color: 'd93f0b' });
+            }
+            await github.rest.issues.create({
+              owner, repo, body, labels: [label],
+              title: 'Checkstack contract drift: the contract suite fails',
+            });

@@ -12,6 +12,40 @@ describe('readCheckstackConfig', () => {
     expect(result.baseUrl).toBe('https://checkstack.example.com');
     expect(result.backendBaseUrl).toBe('https://backstage.example.com');
     expect(result.clientId).toBeUndefined();
+    // Link management is opt-in: the connection stays read-only by default.
+    expect(result.allowLinkManagement).toBe(false);
+  });
+
+  it('reads the opt-in link management flag', () => {
+    const config = new ConfigReader({
+      checkstack: {
+        baseUrl: 'https://checkstack.example.com',
+        tokenEncryptionSecret: 'x',
+        allowLinkManagement: true,
+      },
+      backend: { baseUrl: 'https://backstage.example.com' },
+    });
+    expect(readCheckstackConfig({ config }).allowLinkManagement).toBe(true);
+  });
+
+  it('turns the scaffolder actions on only when asked', () => {
+    const base = {
+      baseUrl: 'https://checkstack.example.com',
+      tokenEncryptionSecret: 'x',
+    };
+    const backend = { baseUrl: 'https://backstage.example.com' };
+    expect(
+      readCheckstackConfig({ config: new ConfigReader({ checkstack: base, backend }) })
+        .allowScaffolderActions,
+    ).toBe(false);
+    expect(
+      readCheckstackConfig({
+        config: new ConfigReader({
+          checkstack: { ...base, allowScaffolderActions: true },
+          backend,
+        }),
+      }).allowScaffolderActions,
+    ).toBe(true);
   });
 
   it('requires checkstack.baseUrl', () => {

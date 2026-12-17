@@ -9,7 +9,7 @@ import { join } from 'node:path';
  * follows the host theme in light and dark. This guard fails if that bridge
  * stops referencing BUI tokens or starts shipping a colour literal.
  */
-const css = readFileSync(join(__dirname, 'tokens.css'), 'utf8');
+const css = readFileSync(join(__dirname, 'tokens.module.css'), 'utf8');
 
 describe('the tone bridge', () => {
   it('defines every tone', () => {
@@ -38,10 +38,11 @@ describe('the tone bridge', () => {
     // mode), so using it for text makes the text invisible. Every plugin
     // stylesheet must use a foreground token family instead.
     const stylesheets = [
-      'tokens.css',
+      'tokens.module.css',
       'primitives.module.css',
       'renderer.module.css',
       '../surfaces/surfaces.module.css',
+      '../entity/cards.module.css',
     ];
     const offenders: string[] = [];
     for (const relative of stylesheets) {
