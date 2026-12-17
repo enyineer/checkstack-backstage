@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/backstage-plugin-scaffolder-backend-module",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Checkstack scaffolder actions for Backstage: look up and create Checkstack systems, add health checks and link a catalog entity, run as the person who started the template.",
   "license": "Elastic-2.0",
   "repository": {
@@ -28,7 +28,7 @@
   "dependencies": {
     "@backstage/backend-plugin-api": "^1.12.0",
     "@backstage/plugin-scaffolder-node": "^2.0.0",
-    "@checkstack/backstage-plugin-common": "0.1.0",
+    "@checkstack/backstage-plugin-common": "0.2.0",
     "yaml": "^2.8.0",
     "zod": "^4.2.1"
   },
