@@ -7,15 +7,22 @@ import { createMockActionContext } from '@backstage/plugin-scaffolder-node-test-
 import {
   CheckstackActionError,
   createHealthcheckCreateAction,
+  createHealthcheckDeleteAction,
+  createHealthcheckDetachAction,
+  createHealthcheckUpdateAction,
   createSystemCreateAction,
+  createSystemDeleteAction,
   createSystemLinkEntityAction,
   createSystemLookupAction,
+  createSystemUnlinkEntityAction,
+  createSystemUpdateAction,
   type CheckstackCaller,
 } from '@checkstack/backstage-plugin-scaffolder-backend-module';
 import { scopesAllowScaffolderActions } from '@checkstack/backstage-plugin-common';
 
 import { ActionCallError, ActionsProxy } from '../actions-proxy';
 import { CheckstackAdmin } from './checkstack-admin';
+import { waitFor } from './checkstack-admin';
 import { describeLive, liveEnv } from './env';
 import {
   connectViewer,
@@ -43,6 +50,16 @@ const NAMES = {
   team: `Scaffold team ${suffix}`,
   check: `Scaffolded check ${suffix}`,
   teamSystem: `Scaffolded team system ${suffix}`,
+  edit: `Edited ${suffix}`,
+  editRenamed: `Edited renamed ${suffix}`,
+  editGroupB: `Edit group B ${suffix}`,
+  editEnvB: `edit-env-b-${suffix}`,
+  editCheck: `Edited check ${suffix}`,
+  editCheckRenamed: `Edited check renamed ${suffix}`,
+  teardown: `Teardown ${suffix}`,
+  teardownCheck: `Teardown check ${suffix}`,
+  teardownPeer: `Teardown peer ${suffix}`,
+  shared: `Shared ${suffix}`,
 };
 
 const callerFor = ({ accessToken }: { accessToken: string }): CheckstackCaller => {
@@ -99,6 +116,12 @@ describeLive('scaffolder actions against a live Checkstack', () => {
       create: createSystemCreateAction(deps),
       check: createHealthcheckCreateAction(deps),
       link: createSystemLinkEntityAction(deps),
+      update: createSystemUpdateAction(deps),
+      del: createSystemDeleteAction(deps),
+      checkUpdate: createHealthcheckUpdateAction(deps),
+      checkDelete: createHealthcheckDeleteAction(deps),
+      detach: createHealthcheckDetachAction(deps),
+      unlink: createSystemUnlinkEntityAction(deps),
     };
   };
 
@@ -274,7 +297,10 @@ describeLive('scaffolder actions against a live Checkstack', () => {
       systemId,
       name: NAMES.check,
       strategyId: 'healthcheck-http.http',
-      config: { url: `${env.baseUrl}/api/auth/ok`, method: 'GET', timeout: 5000 },
+      config: { timeout: 5000 },
+      collectors: [
+        { collectorId: 'healthcheck-http.request', config: { url: `${env.baseUrl}/api/auth/ok`, method: 'GET' } },
+      ],
     };
     const first = await runAction<{ created: boolean; healthCheckId: string }>({
       action: actions.check,
@@ -329,4 +355,384 @@ describeLive('scaffolder actions against a live Checkstack', () => {
       await rm(workspace, { recursive: true, force: true });
     }
   }, 60_000);
+
+  describe('edit and delete', () => {
+    interface ListedSystem {
+      id: string;
+      name: string;
+      description: string | null;
+      metadata: Record<string, unknown> | null;
+    }
+    const readSystem = async ({ systemId }: { systemId: string }) =>
+      admin.call<ListedSystem | null>({ plugin: 'catalog', procedure: 'getSystem', input: { systemId } });
+    const readCheck = async ({ id }: { id: string }) => {
+      const check = await admin.call<Record<string, unknown> | undefined>({
+        plugin: 'healthcheck',
+        procedure: 'getConfiguration',
+        input: { id },
+      });
+      return typeof check?.id === 'string' ? (check as { id: string; name: string; intervalSeconds: number; config: Record<string, unknown>; collectors?: Array<{ id: string; config: Record<string, unknown> }> }) : undefined;
+    };
+    const assignments = async ({ id }: { id: string }) =>
+      admin.call<Array<{ systemId: string; enabled: boolean }>>({
+        plugin: 'healthcheck',
+        procedure: 'getConfigurationAssignments',
+        input: { configurationId: id },
+      });
+
+    let systemId: string;
+    let checkId: string;
+    let peerSystemId: string | undefined;
+
+    it('updates a system step by step, and a second identical run changes nothing', async () => {
+      const groupB = await admin.call<{ id: string }>({ plugin: 'catalog', procedure: 'createGroup', input: { name: NAMES.editGroupB } });
+      await admin.call({ plugin: 'catalog', procedure: 'createEnvironment', input: { name: NAMES.editEnvB } });
+      const created = await runAction<{ systemId: string }>({
+        action: actions.create,
+        input: {
+          name: NAMES.edit,
+          description: 'before',
+          metadata: { tier: '1' },
+          group: NAMES.group,
+          environments: [NAMES.environment],
+          links: [{ url: 'https://wiki.example.com/old', label: 'Old' }],
+        },
+      });
+      systemId = created.systemId;
+
+      const input = {
+        systemId,
+        newName: NAMES.editRenamed,
+        description: 'after',
+        metadata: { baseUrl: 'https://edited.example.com' },
+        addGroups: [NAMES.editGroupB],
+        removeGroups: [NAMES.group],
+        environments: [NAMES.editEnvB],
+        addLinks: [{ url: 'https://wiki.example.com/new', label: 'New' }],
+        removeLinks: ['https://wiki.example.com/old'],
+      };
+      const first = await runAction<{ changed: string[]; updated: boolean; systemName: string }>({ action: actions.update, input });
+      expect(first.updated).toBe(true);
+      expect(first.changed).toEqual(['name', 'description', 'metadata', 'groups', 'environments', 'links']);
+
+      expect(await readSystem({ systemId })).toMatchObject({
+        name: NAMES.editRenamed,
+        description: 'after',
+        metadata: { tier: '1', baseUrl: 'https://edited.example.com' },
+      });
+      const groups = await admin.call<Array<{ id: string }>>({ plugin: 'catalog', procedure: 'listSystemGroups', input: { systemId } });
+      expect(groups.map(group => group.id)).toEqual([groupB.id]);
+      const environments = await admin.call<Array<{ name: string }>>({ plugin: 'catalog', procedure: 'listSystemEnvironments', input: { systemId } });
+      expect(environments.map(environment => environment.name)).toEqual([NAMES.editEnvB]);
+      const links = await admin.call<Array<{ url: string }>>({ plugin: 'catalog', procedure: 'listSystemLinks', input: { systemId } });
+      expect(links.map(link => link.url)).toEqual(['https://wiki.example.com/new']);
+
+      const again = await runAction<{ changed: string[]; updated: boolean }>({ action: actions.update, input });
+      expect(again).toMatchObject({ changed: [], updated: false });
+    }, 90_000);
+
+    it('returns updated:false when nothing is set, and finds the system by name', async () => {
+      const none = await runAction<{ updated: boolean; changed: string[]; systemId: string }>({
+        action: actions.update,
+        input: { systemId },
+      });
+      expect(none).toMatchObject({ updated: false, changed: [], systemId });
+      const byName = await runAction<{ systemId: string; updated: boolean }>({
+        action: actions.update,
+        input: { byName: true, name: NAMES.editRenamed.toUpperCase(), description: 'by name' },
+      });
+      expect(byName).toMatchObject({ systemId, updated: true });
+      // An empty string clears the description (Checkstack ignores null for it).
+      await runAction({ action: actions.update, input: { systemId, description: '' } });
+      expect((await readSystem({ systemId }))?.description ?? '').toBe('');
+    }, 60_000);
+
+    it('skips or fails for a system that does not exist, per ifMissing', async () => {
+      const missing = '00000000-0000-4000-8000-0000000000bb';
+      expect(
+        await runAction({ action: actions.update, input: { systemId: missing, description: 'x', ifMissing: 'skip' } }),
+      ).toMatchObject({ found: false, updated: false });
+      await expect(runAction({ action: actions.update, input: { systemId: missing, description: 'x' } })).rejects.toThrow(
+        'was not found, or you may not read it',
+      );
+    });
+
+    it('refuses an update and a delete on a read-only connection and changes nothing', async () => {
+      await expect(
+        runAction({ action: readOnlyActions.update, input: { systemId, description: 'sneaky' } }),
+      ).rejects.toThrow();
+      await expect(
+        runAction({ action: readOnlyActions.del, input: { systemId, confirm: true } }),
+      ).rejects.toThrow();
+      expect(await readSystem({ systemId })).toMatchObject({ name: NAMES.editRenamed });
+    });
+
+    it('adds a health check with a collector, then updates its fields, and a second run changes nothing', async () => {
+      const created = await runAction<{ healthCheckId: string; created: boolean }>({
+        action: actions.check,
+        input: {
+          systemId,
+          name: NAMES.editCheck,
+          strategyId: 'healthcheck-http.http',
+          config: { timeout: 5000 },
+          collectors: [
+            { collectorId: 'healthcheck-http.request', config: { url: `${env.baseUrl}/api/auth/ok`, method: 'GET' } },
+          ],
+          intervalSeconds: 60,
+        },
+      });
+      expect(created.created).toBe(true);
+      checkId = created.healthCheckId;
+
+      const input = {
+        systemId,
+        name: NAMES.editCheck,
+        newName: NAMES.editCheckRenamed,
+        intervalSeconds: 120,
+        config: { timeout: 8000 },
+        collectors: [
+          { collectorId: 'healthcheck-http.request', config: { url: `${env.baseUrl}/api/auth/ok?edited=1`, method: 'GET' } },
+        ],
+        enabled: false,
+      };
+      const first = await runAction<{ changed: string[]; updated: boolean; healthCheckId: string }>({
+        action: actions.checkUpdate,
+        input,
+      });
+      expect(first).toMatchObject({ healthCheckId: checkId, updated: true });
+      expect(first.changed).toEqual(['name', 'intervalSeconds', 'config', 'collectors', 'enabled']);
+      const stored = await readCheck({ id: checkId });
+      expect(stored).toMatchObject({ name: NAMES.editCheckRenamed, intervalSeconds: 120, config: { timeout: 8000 } });
+      expect(stored?.collectors).toHaveLength(1);
+      expect(stored?.collectors?.[0].config).toMatchObject({ url: `${env.baseUrl}/api/auth/ok?edited=1` });
+      expect((await assignments({ id: checkId }))[0]).toMatchObject({ systemId, enabled: false });
+
+      const again = await runAction<{ changed: string[]; updated: boolean }>({
+        action: actions.checkUpdate,
+        input: { ...input, name: NAMES.editCheckRenamed },
+      });
+      expect(again).toMatchObject({ changed: [], updated: false });
+      // Turning it back on keeps the rest of the assignment.
+      await runAction({ action: actions.checkUpdate, input: { healthCheckId: checkId, systemId, enabled: true } });
+      expect((await assignments({ id: checkId }))[0].enabled).toBe(true);
+    }, 90_000);
+
+    it('names the valid strategies and the strategy fields instead of dropping an unknown one', async () => {
+      await expect(
+        runAction({ action: actions.checkUpdate, input: { healthCheckId: checkId, strategyId: 'healthcheck-htp.http', config: {} } }),
+      ).rejects.toThrow(/Unknown health-check strategy "healthcheck-htp.http"\. Available: .*healthcheck-http\.http/);
+      await expect(
+        runAction({ action: actions.checkUpdate, input: { healthCheckId: checkId, config: { url: 'https://x.example.com' } } }),
+      ).rejects.toThrow(/strategy has no config field "url".*Its fields: .*timeout/);
+      await expect(
+        runAction({
+          action: actions.check,
+          input: { systemId, name: 'bad key', strategyId: 'healthcheck-http.http', config: { url: 'https://x.example.com' } },
+        }),
+      ).rejects.toThrow('has no config field "url"');
+      expect((await readCheck({ id: checkId }))?.config).toMatchObject({ timeout: 8000 });
+    });
+
+    it('skips an update for a check that is not there, per ifMissing', async () => {
+      const skipped = await runAction({
+        action: actions.checkUpdate,
+        input: { healthCheckId: '00000000-0000-4000-8000-0000000000cc', intervalSeconds: 5, ifMissing: 'skip' },
+      });
+      expect(skipped).toMatchObject({ found: false, updated: false });
+    });
+
+    it('refuses a check delete without confirm, writes nothing in a dry run, and guards a shared check', async () => {
+      await expect(
+        runAction({ action: actions.checkDelete, input: { healthCheckId: checkId } }),
+      ).rejects.toThrow('needs `confirm: true`');
+      const dry = await runAction<{ deleted: boolean; found: boolean; systemIds: string[] }>({
+        action: actions.checkDelete,
+        input: { healthCheckId: checkId, confirm: true },
+        isDryRun: true,
+      });
+      expect(dry).toMatchObject({ deleted: false, found: true, systemIds: [systemId] });
+      expect(await readCheck({ id: checkId })).toBeDefined();
+
+      // Share the check with a second system, as the admin.
+      const shared = await runAction<{ systemId: string }>({ action: actions.create, input: { name: NAMES.shared } });
+      await admin.call({
+        plugin: 'healthcheck',
+        procedure: 'associateSystem',
+        input: { systemId: shared.systemId, body: { configurationId: checkId, enabled: true } },
+      });
+      await expect(
+        runAction({
+          action: actions.checkDelete,
+          input: { systemId, name: NAMES.editCheckRenamed, confirm: true },
+        }),
+      ).rejects.toThrow(/also assigned to 1 other system.*detach/);
+      expect(await readCheck({ id: checkId })).toBeDefined();
+
+      // Detach it from the shared system: the check and the other system keep it.
+      const detached = await runAction<{ detached: boolean }>({
+        action: actions.detach,
+        input: { systemId: shared.systemId, healthCheckId: checkId, confirm: true },
+      });
+      expect(detached.detached).toBe(true);
+      expect((await assignments({ id: checkId })).map(a => a.systemId)).toEqual([systemId]);
+      const detachedAgain = await runAction<{ detached: boolean; found: boolean }>({
+        action: actions.detach,
+        input: { systemId: shared.systemId, healthCheckId: checkId, confirm: true },
+      });
+      expect(detachedAgain).toMatchObject({ detached: false, found: false });
+      await runAction({ action: actions.del, input: { systemId: shared.systemId, confirm: true } });
+    }, 90_000);
+
+    it('deletes a health check, and deleting it twice is a no-op', async () => {
+      const first = await runAction<{ deleted: boolean; healthCheckName: string }>({
+        action: actions.checkDelete,
+        input: { systemId, name: NAMES.editCheckRenamed, confirm: true },
+      });
+      expect(first).toMatchObject({ deleted: true, healthCheckName: NAMES.editCheckRenamed });
+      expect(await readCheck({ id: checkId })).toBeUndefined();
+      const again = await runAction<{ deleted: boolean; found: boolean }>({
+        action: actions.checkDelete,
+        input: { healthCheckId: checkId, confirm: true },
+      });
+      expect(again).toMatchObject({ deleted: false, found: false });
+      await expect(
+        runAction({ action: actions.checkDelete, input: { healthCheckId: checkId, confirm: true, ifMissing: 'fail' } }),
+      ).rejects.toThrow('was not found');
+    }, 60_000);
+
+    describe('deleting a system', () => {
+      let teardownId: string;
+      let peerId: string;
+      let teardownCheckId: string;
+
+      beforeAll(async () => {
+        const created = await runAction<{ systemId: string }>({
+          action: actions.create,
+          input: { name: NAMES.teardown, group: NAMES.group, links: [{ url: 'https://wiki.example.com/t' }] },
+        });
+        teardownId = created.systemId;
+        peerId = (await runAction<{ systemId: string }>({ action: actions.create, input: { name: NAMES.teardownPeer } })).systemId;
+        peerSystemId = peerId;
+        const check = await runAction<{ healthCheckId: string }>({
+          action: actions.check,
+          input: {
+            systemId: teardownId,
+            name: NAMES.teardownCheck,
+            strategyId: 'healthcheck-tcp.tcp',
+            config: { host: 'localhost', port: 1 },
+          },
+        });
+        teardownCheckId = check.healthCheckId;
+        // Things other plugins hang on the system.
+        await admin.call({ plugin: 'slo', procedure: 'createObjective', input: { systemId: teardownId, target: 99, windowDays: 30 } });
+        await admin.call({
+          plugin: 'dependency',
+          procedure: 'createDependency',
+          input: { sourceSystemId: teardownId, targetSystemId: peerId, impactType: 'degraded' },
+        });
+        await admin.call({
+          plugin: 'incident',
+          procedure: 'createIncident',
+          input: { title: `Teardown incident ${suffix}`, severity: 'minor', systemIds: [teardownId, peerId] },
+        });
+      }, 90_000);
+
+      it('refuses without confirm, and writes nothing in a dry run', async () => {
+        await expect(runAction({ action: actions.del, input: { systemId: teardownId } })).rejects.toThrow(
+          'needs `confirm: true`',
+        );
+        const dry = await runAction<{ deleted: boolean; found: boolean; healthChecks: Array<{ id: string }> }>({
+          action: actions.del,
+          input: { systemId: teardownId, confirm: true },
+          isDryRun: true,
+        });
+        expect(dry).toMatchObject({ deleted: false, found: true });
+        expect(dry.healthChecks.map(check => check.id)).toEqual([teardownCheckId]);
+        expect(await readSystem({ systemId: teardownId })).toMatchObject({ name: NAMES.teardown });
+        expect(await assignments({ id: teardownCheckId })).toHaveLength(1);
+      });
+
+      it('deletes the system and shows exactly what Checkstack cascades', async () => {
+        const deleted = await runAction<{ deleted: boolean; found: boolean }>({
+          action: actions.del,
+          input: { byName: true, name: NAMES.teardown, confirm: true },
+        });
+        expect(deleted).toMatchObject({ deleted: true, found: true });
+        expect(await readSystem({ systemId: teardownId })).toBeNull();
+
+        // The other plugins clean up asynchronously.
+        await waitFor({
+          what: 'the SLO objectives and health check assignments of the deleted system to go',
+          check: async () => {
+            const slos = await admin.call<unknown[]>({ plugin: 'slo', procedure: 'getObjectivesForSystem', input: { systemId: teardownId } });
+            const checks = await assignments({ id: teardownCheckId });
+            return slos.length === 0 && checks.length === 0 ? true : undefined;
+          },
+        });
+        // Dependencies are deleted with the system.
+        const dependencies = await admin.call<{ dependencies: unknown[] }>({
+          plugin: 'dependency',
+          procedure: 'listSystemDependencies',
+          input: { systemId: peerId },
+        });
+        expect(dependencies.dependencies).toEqual([]);
+        // The incident is kept, without the system; the peer keeps it.
+        const incidents = await admin.call<Array<{ id: string }>>({ plugin: 'incident', procedure: 'getIncidentsForSystem', input: { systemId: peerId } });
+        expect(incidents).toHaveLength(1);
+        // The health check is KEPT, unassigned.
+        expect(await readCheck({ id: teardownCheckId })).toBeDefined();
+        expect(await assignments({ id: teardownCheckId })).toEqual([]);
+      }, 90_000);
+
+      it('deleting it twice is a no-op, and ifMissing fail refuses', async () => {
+        const again = await runAction<{ deleted: boolean; found: boolean }>({
+          action: actions.del,
+          input: { systemId: teardownId, confirm: true },
+        });
+        expect(again).toMatchObject({ deleted: false, found: false });
+        await expect(
+          runAction({ action: actions.del, input: { systemId: teardownId, confirm: true, ifMissing: 'fail' } }),
+        ).rejects.toThrow('was not found');
+        // The orphaned check is removed by naming it.
+        const checkGone = await runAction<{ deleted: boolean }>({
+          action: actions.checkDelete,
+          input: { healthCheckId: teardownCheckId, confirm: true },
+        });
+        expect(checkGone.deleted).toBe(true);
+      }, 60_000);
+    });
+
+    it('links a catalog entity to the system and unlinks it again', async () => {
+      const workspace = await mkdtemp(join(tmpdir(), 'checkstack-live-unlink-'));
+      try {
+        const file = join(workspace, 'catalog-info.yaml');
+        await writeFile(
+          file,
+          'apiVersion: backstage.io/v1alpha1\nkind: Component\nmetadata:\n  name: edited # keep\nspec:\n  type: service\n',
+        );
+        await runAction({ action: actions.link, input: { systemId }, workspacePath: workspace });
+        const unlinked = await runAction<{ changed: boolean; previousSystemId: string }>({
+          action: actions.unlink,
+          input: { systemId },
+          workspacePath: workspace,
+        });
+        expect(unlinked).toMatchObject({ changed: true, previousSystemId: systemId });
+        expect(await readFile(file, 'utf8')).toBe(
+          'apiVersion: backstage.io/v1alpha1\nkind: Component\nmetadata:\n  name: edited # keep\nspec:\n  type: service\n',
+        );
+        const again = await runAction<{ changed: boolean }>({ action: actions.unlink, input: {}, workspacePath: workspace });
+        expect(again.changed).toBe(false);
+      } finally {
+        await rm(workspace, { recursive: true, force: true });
+      }
+    });
+
+    afterAll(async () => {
+      // Leave the instance as found.
+      await runAction({ action: actions.del, input: { systemId, confirm: true } }).catch(() => undefined);
+      if (peerSystemId) {
+        await runAction({ action: actions.del, input: { systemId: peerSystemId, confirm: true } }).catch(() => undefined);
+      }
+    });
+  });
 });
