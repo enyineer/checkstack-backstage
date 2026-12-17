@@ -14,7 +14,7 @@ const DEFAULTS = { byName: false, ifMissing: 'skip' } as const;
  *
  * Destructive, so it needs `confirm: true` (checked before any Checkstack call,
  * in a dry run too) and it only ever deletes the one system the input names.
- * What Checkstack removes with a system is listed in the README: its links,
+ * What Checkstack removes with a system is listed in the docs (https://enyineer.github.io/checkstack/developer-guide/integrations/backstage-plugin/scaffolder-actions/#what-checkstack-removes-with-a-system): its links,
  * memberships, SLOs and dependencies go; its health checks are KEPT, only
  * unassigned, so delete them first (`checkstack:healthcheck:delete`) if they
  * should go too.

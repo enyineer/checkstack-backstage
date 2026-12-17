@@ -22,6 +22,7 @@
     "version-packages": "changeset version && yarn install --mode=update-lockfile",
     "release": "changeset publish",
     "check:changesets": "node scripts/check-changesets.mts",
+    "docs:check": "node scripts/check-docs.mts",
     "test:scripts": "node --test --test-reporter=spec scripts/*.test.mts scripts/live/*.test.mts",
     "test:live": "backstage-cli repo test --watchAll=false --testPathPatterns 'live[.]test[.]ts$'",
     "test:live:docker": "node scripts/live/run.mts",
