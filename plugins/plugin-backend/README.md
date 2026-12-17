@@ -8,16 +8,21 @@ The Checkstack backend plugin for Backstage (new backend system only).
 yarn --cwd packages/backend add @checkstack/backstage-plugin-backend
 ```
 
-That is the whole setup. Feature discovery finds the plugin.
+Register it in `packages/backend/src/index.ts` with
+`backend.add(import('@checkstack/backstage-plugin-backend'))`.
 
 ```yaml
 checkstack:
   baseUrl: https://checkstack.example.com
-  # Encrypts the per-user Checkstack tokens at rest (AES-256-GCM). Required.
+  # Encrypts the per-user Checkstack tokens at rest (AES-256-GCM). Required
+  # unless backend.auth.keys[0].secret is set (a scoped key is derived from it).
   tokenEncryptionSecret: ${CHECKSTACK_TOKEN_SECRET}
   # Optional: the pre-registered static client, used when DCR is off.
   # clientId: checkstack-backstage
   # clientSecret: ${CHECKSTACK_CLIENT_SECRET}
+  # Optional: request the one `catalog.system.manage` rule so people who manage
+  # a system can Link / Reject / Restore links. Off by default (read-only).
+  # allowLinkManagement: true
 ```
 
 ## What it does
@@ -36,6 +41,9 @@ checkstack:
   `resolveWidgetData` and `resolveEntityLinks` are called with the viewer's own
   access token, so a viewer can only read what their Checkstack account can read.
   A denied read is a 403, which the frontend renders as nothing.
+- **Proxies the linking procedures AS the viewer** (`/links/*`): list, accept,
+  reject, restore and read one entry. A read-only connection is denied the writes
+  by Checkstack; `canManage` in `/connection` tells the frontend to hide them.
 - **Serves the setup check** at `GET /api/checkstack/setup-check`.
 - **Disconnects both ways**: revokes the refresh token at Checkstack and forgets
   it locally.
@@ -52,8 +60,14 @@ checkstack:
 | `POST` | `/api/checkstack/embed/listWidgets` |
 | `POST` | `/api/checkstack/embed/resolveWidgetData` |
 | `POST` | `/api/checkstack/embed/resolveEntityLinks` |
+| `GET` | `/api/checkstack/links/review` |
+| `POST` | `/api/checkstack/links/accept`, `/links/reject`, `/links/restore`, `/links/entry` |
 
 ## Tests
+
+`src/live/` holds the contract suite that runs this code against a real
+Checkstack (`yarn test:live:docker` at the repository root); it is skipped by
+`yarn test`.
 
 `token-store.test.ts` runs two stores against one database file and proves the
 shared-state guarantees; `router.test.ts` drives the whole flow over a real HTTP

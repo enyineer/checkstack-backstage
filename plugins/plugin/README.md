@@ -8,8 +8,9 @@ The Checkstack frontend plugin for Backstage (New Frontend System only).
 yarn --cwd packages/app add @checkstack/backstage-plugin
 ```
 
-That is the whole setup. Feature discovery finds the plugin, and the only
-config it needs is `checkstack.baseUrl` (shared with the backend plugin).
+Feature discovery finds the plugin when `app.packages` is `all` (otherwise add it
+to `createApp({ features })`). The config is shared with the backend plugin,
+which also needs `checkstack.tokenEncryptionSecret` (see its README):
 
 ```yaml
 checkstack:
@@ -22,7 +23,7 @@ checkstack:
 | --- | --- |
 | Checkstack tab | A catalog entity page (component, system, resource) |
 | Checkstack status card | A catalog entity page, next to the tab |
-| Four home page widgets | The Backstage home page |
+| Six home page widgets | The Backstage home page (add them with **Add widget** or a `defaultConfig` layout) |
 | Setup checker | `/checkstack/setup` |
 | Link review | `/checkstack/links` |
 | Personal connection | `/checkstack` |

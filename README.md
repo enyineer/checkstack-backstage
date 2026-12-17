@@ -5,7 +5,7 @@ incidents, maintenance and SLOs inside Backstage, AS the signed-in viewer: the
 viewer's Checkstack account decides what they see, and a viewer without access
 sees nothing rather than an empty widget.
 
-Four packages, all built against the frozen Checkstack interface
+Four packages, all built against the Checkstack interface
 (`docs/src/content/docs/developer-guide/integrations/backstage-interface.md` in
 the Checkstack monorepo):
 
@@ -16,44 +16,86 @@ the Checkstack monorepo):
 | `@checkstack/backstage-plugin-backend` | Backend (new backend system): DCR confidential-client registration with a static fallback, a per-user encrypted token store in Backstage's shared database, an as-the-viewer embed proxy and the setup-check endpoint. |
 | `@checkstack/backstage-plugin-catalog-backend-module` | Catalog module: reads the `checkstack.dev/system-id` and `checkstack.dev/import` annotations, no external calls. |
 
+## Compatibility
+
+| Component | Supported |
+| --- | --- |
+| Checkstack | 1.0.0-rc.11 and later. The newest release candidate is tested every day (see [Contract tests](#contract-tests)). |
+| Backstage | 1.57 and later, New Frontend System and new backend system |
+| Node.js | 24 or later |
+
+The plugin talks to Checkstack over its public HTTP API only (the embed widget
+procedures, the linking procedures, the OAuth server and the served widget layout
+schema), so it does not have to be installed into Checkstack.
+
 ## Setup
 
-Add the plugin and the backend plugin, and set one config key. Feature discovery
-picks both up automatically.
+Install the three packages that carry code (the shared types come as a dependency):
 
 ```bash
-yarn workspace app add @checkstack/backstage-plugin
-yarn workspace backend add @checkstack/backstage-plugin-backend
-yarn workspace backend add @checkstack/backstage-plugin-catalog-backend-module
+yarn --cwd packages/app add @checkstack/backstage-plugin
+yarn --cwd packages/backend add @checkstack/backstage-plugin-backend @checkstack/backstage-plugin-catalog-backend-module
 ```
+
+```ts
+// packages/backend/src/index.ts
+backend.add(import('@checkstack/backstage-plugin-backend'));
+backend.add(import('@checkstack/backstage-plugin-catalog-backend-module'));
+```
+
+The frontend plugin is discovered when `app.packages` is `all`; otherwise pass it
+to `createApp({ features: [...] })`.
 
 ```yaml
 # app-config.yaml
 checkstack:
   baseUrl: https://checkstack.example.com
-  # Optional. Encrypts the per-user Checkstack tokens at rest (AES-256-GCM).
-  # When unset, the plugin derives a plugin-scoped key from the backend's own
-  # signing secret (backend.auth.keys[0].secret), so setup stays baseUrl-only.
-  # tokenEncryptionSecret: ${CHECKSTACK_TOKEN_SECRET}
+  # Encrypts the per-user Checkstack tokens at rest (AES-256-GCM). Required unless
+  # backend.auth.keys[0].secret is set, from which a plugin-scoped key is derived.
+  tokenEncryptionSecret: ${CHECKSTACK_TOKEN_SECRET}
   # Optional: the pre-registered static client, used when DCR is off.
   # clientId: checkstack-backstage
   # clientSecret: ${CHECKSTACK_CLIENT_SECRET}
+  # Optional: let people who manage a system Link / Reject / Restore component
+  # links in the link review. Off by default (the connection is read-only).
+  # allowLinkManagement: true
 ```
 
-The setup checker page (`/checkstack/setup`) reports anything missing, including
-whether Dynamic Client Registration or the static client is in use.
+Checkstack needs its MCP OAuth server and **Allow dynamic client registration**
+turned on once (Settings > Organization > Sign-in > MCP server); the backend then
+registers itself on first start and reuses the client. The setup checker page
+(`/checkstack/setup`) reports anything missing, including whether Dynamic Client
+Registration or the static client is in use.
 
-**Decision on `checkstack.tokenEncryptionSecret`:** the plugin needs no extra
-secret. With `checkstack.tokenEncryptionSecret` unset it derives a
-plugin-scoped AES-256-GCM key from the backend's own signing secret
-(`backend.auth.keys[0].secret`), so setup stays `checkstack.baseUrl`-only. Set
-the key explicitly only to use a dedicated secret, for example when the backend
-signing key rotates independently. The setup checker states which of the two is
-active.
+**On `checkstack.tokenEncryptionSecret`:** a default Backstage app configures no
+`backend.auth.keys`, so the plugin refuses to start without a secret rather than
+store refresh tokens under a guessable key. Set the key explicitly (a long random
+string). If your backend already has `backend.auth.keys[0].secret`, the plugin
+derives a plugin-scoped key from it and the option can stay unset. The setup
+checker states which of the two is active.
 
-This repo is a preview: the packages are not published to npm, so `yarn add`
-resolves them through a workspace or a `file:`/`link:` reference until the owner
-publishes them.
+### Home page widgets
+
+Backstage's home page lists widgets in its **Add widget** dialog. To show the
+Checkstack widgets by default, give the page a default layout:
+
+```yaml
+app:
+  extensions:
+    - page:home:
+        config:
+          defaultConfig:
+            - { component: checkstack-problems, column: 0, row: 0, width: 6, height: 5 }
+            - { component: checkstack-my-systems, column: 6, row: 0, width: 6, height: 5 }
+            - { component: checkstack-maintenance, column: 0, row: 5, width: 6, height: 5 }
+            - { component: checkstack-slo-budget, column: 6, row: 5, width: 6, height: 5 }
+            - { component: checkstack-recent-runs, column: 0, row: 10, width: 6, height: 5 }
+            - { component: checkstack-dashboards, column: 6, row: 10, width: 6, height: 5 }
+```
+
+The full setup guide (annotations, catalog import, team sync, identity mapping,
+link review, troubleshooting) is in the Checkstack docs:
+[Integrations > Backstage](https://enyineer.github.io/checkstack/developer-guide/integrations/backstage/).
 
 ## Development
 
@@ -61,8 +103,30 @@ publishes them.
 yarn install
 yarn tsc       # typecheck every package
 yarn lint      # eslint (includes the no-MUI rule)
-yarn test      # jest, 136 tests
+yarn test      # jest
 ```
+
+### Contract tests
+
+`yarn test` is hermetic. The contract suite runs the plugin's own code against a
+real Checkstack and fails when Checkstack changes something the plugin depends on:
+
+- every procedure schema the plugin parses (embed and linking) is compared with
+  the JSON Schema the live Checkstack publishes (`api-docs.getEndpoint`), as are
+  the OAuth endpoints, scopes and the served widget layout schema;
+- a real DCR registration, the authorization-code + PKCE flow (headless), the
+  catalog import of a fixture catalog, every default widget's data on every
+  surface and a Reject / Restore / Link run through the link review proxy.
+
+```bash
+yarn test:live:docker                                   # newest Checkstack release candidate
+CHECKSTACK_IMAGE_TAG=1.0.0-rc.11 yarn test:live:docker  # a specific image tag
+CHECKSTACK_LIVE_URL=http://localhost:3000 yarn test:live  # an instance you already run
+yarn sync:contract --repo ../checkstack                 # refresh the vendored widget schema
+```
+
+It needs Docker and runs in CI on every PR and daily against the newest tag
+(`.github/workflows/checkstack-contract.yml`). See `scripts/live/` for the harness.
 
 Visual gallery (every element and every surface, light and dark):
 
@@ -100,11 +164,16 @@ SHOTS_DIR=/some/dir yarn visual:shots
   Checkstack provider maps it to the systems that user may read, so a home widget
   can only ever show the viewer's own systems.
 
-## Known preview limitations
+## Link review and write access
 
-- The link review view wires Link / Reject / Restore to the Checkstack linking
-  procedures AS the viewer. A viewer without manage rights on the named system
-  gets a denied action, never a widened one.
+The link review view wires Link / Reject / Restore to the Checkstack linking
+procedures AS the viewer. By default the connection is read-only
+(`checkstack:write:none`), so those actions are hidden. With
+`checkstack.allowLinkManagement: true` the connection also asks for exactly the
+`catalog.system.manage` rule (never the broad write bundle); Checkstack still
+checks the viewer's own access on every action, so a viewer without manage rights
+on the named system gets a denied action, never a widened one. People connected
+before the option was turned on reconnect once to pick up the rule.
 
 ## Related
 
