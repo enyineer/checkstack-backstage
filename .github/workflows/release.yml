@@ -146,5 +146,10 @@ jobs:
           createGithubReleases: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          YARN_NPM_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          YARN_NPM_PUBLISH_PROVENANCE: "true"
+          # `changeset publish` runs the npm CLI, not Yarn: changesets/action
+          # writes the npm login from NPM_TOKEN (without it, it silently falls
+          # back to OIDC trusted publishing, which cannot create a package that
+          # does not exist on npm yet). NPM_CONFIG_PROVENANCE is npm's switch;
+          # the YARN_* variables never reached npm.
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: "true"
