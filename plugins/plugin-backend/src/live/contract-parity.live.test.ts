@@ -83,6 +83,7 @@ describeLive('plugin contract against a live Checkstack', () => {
 
   beforeAll(async () => {
     await admin.ensureAdmin({ email: env.adminEmail, password: env.adminPassword });
+    await admin.enableOAuth();
   }, 60_000);
 
   describe.each(PROCEDURES)('$plugin.$procedure', ({ plugin, procedure, input, output, basePath, userType }) => {

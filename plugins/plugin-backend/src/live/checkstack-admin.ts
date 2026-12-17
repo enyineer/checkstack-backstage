@@ -61,6 +61,27 @@ export class CheckstackAdmin {
       .join('; ');
   }
 
+  /**
+   * Turn on the OAuth surface the plugin needs: the MCP OAuth server with
+   * Dynamic Client Registration. The discovery document is not served until
+   * this is on, so every suite that reads OAuth state calls it first.
+   */
+  async enableOAuth(): Promise<void> {
+    await this.call({
+      plugin: 'auth',
+      procedure: 'setMcpOAuthSettings',
+      input: {
+        enabled: true,
+        writeTools: 'all',
+        allowDynamicClientRegistration: true,
+        dcrRateLimitMax: 1000,
+        dcrRateLimitWindowSeconds: 3600,
+        accessTokenTtlSeconds: 3600,
+        refreshTokenTtlSeconds: 2_592_000,
+      },
+    });
+  }
+
   /** The session cookie, for the headless OAuth consent. */
   get sessionCookie(): string {
     return this.cookie;

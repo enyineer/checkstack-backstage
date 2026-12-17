@@ -53,20 +53,7 @@ describeLive('plugin against a live Checkstack', () => {
   beforeAll(async () => {
     await admin.ensureAdmin({ email: env.adminEmail, password: env.adminPassword });
 
-    // Turn on the OAuth surface the plugin needs: MCP OAuth with DCR.
-    await admin.call({
-      plugin: 'auth',
-      procedure: 'setMcpOAuthSettings',
-      input: {
-        enabled: true,
-        writeTools: 'all',
-        allowDynamicClientRegistration: true,
-        dcrRateLimitMax: 1000,
-        dcrRateLimitWindowSeconds: 3600,
-        accessTokenTtlSeconds: 3600,
-        refreshTokenTtlSeconds: 2_592_000,
-      },
-    });
+    await admin.enableOAuth();
 
     // The Checkstack system the annotated component links to, with data every
     // default widget can render.
