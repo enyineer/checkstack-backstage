@@ -2,18 +2,30 @@ import { RiAlarmWarningLine, RiCheckboxCircleLine } from '@remixicon/react';
 
 import cards from './cards.module.css';
 import { useCardEnvironment, WithEntityRef, type EntityCardProps } from './context';
-import { SECTION_WIDGET_IDS, problemsDataSchema } from './sectionData';
+import { formatRelativeTime } from '../renderer/resolve';
+import {
+  SECTION_WIDGET_IDS,
+  anomalySectionDataSchema,
+  problemsDataSchema,
+  type AnomalySectionData,
+} from './sectionData';
 import { SectionCard } from './SectionCard';
-import { useCheckstackSection } from './useCheckstackSection';
+import { useCheckstackSection, type SectionWidgetState } from './useCheckstackSection';
 import { WidgetPart } from './WidgetPart';
 
-const [PROBLEMS_ID] = SECTION_WIDGET_IDS.problems;
+const [PROBLEMS_ID, ANOMALY_ID] = SECTION_WIDGET_IDS.problems;
+
+/** The anomalies, when this Checkstack serves them (rc.12 and later) and they parse. */
+const anomaliesOf = (widget: SectionWidgetState | undefined): AnomalySectionData | undefined =>
+  widget?.kind === 'ready' ? anomalySectionDataSchema.safeParse(widget.envelope.data).data : undefined;
 
 /**
- * The problems card: the open-problem count and each problem as an alert row.
+ * The problems and anomalies card: the open-problem count and each problem as
+ * an alert row, then the active anomalies on the linked systems.
  *
- * Reads the `problems.openSection` widget AS the viewer. Checkstack serves no
- * anomaly widget for an entity, so anomalies are not shown here.
+ * Reads the `problems.openSection` and `anomaly.activeSection` widgets AS the
+ * viewer. A Checkstack older than 1.0.0-rc.12 serves no anomaly widget, and the
+ * card then shows problems only, exactly as before.
  */
 export function EntityProblemsCard(props: EntityCardProps) {
   return (
@@ -37,7 +49,7 @@ function ProblemsCardView({
   return (
     <SectionCard
       section="problems"
-      title="Problems"
+      title="Problems and anomalies"
       icon={<RiAlarmWarningLine size={20} />}
       state={state}
       onRetry={reload}
@@ -53,7 +65,8 @@ function ProblemsCardView({
             onRetry={reload}
           >
             {data => {
-              if (data.open === 0 && data.problems.length === 0) {
+              const anomalies = anomaliesOf(state.widgets[ANOMALY_ID]);
+              if (data.open === 0 && data.problems.length === 0 && !anomalies?.anomalies.length) {
                 const widget = state.widgets[PROBLEMS_ID];
                 const text =
                   widget?.kind === 'ready'
@@ -64,7 +77,7 @@ function ProblemsCardView({
                   <div className={cards.allClear} data-tone="success" data-testid="cs-empty">
                     <RiCheckboxCircleLine size={24} aria-hidden="true" />
                     <span className={cards.allClearText}>
-                      <strong>No open problems</strong>
+                      <strong>{anomalies ? 'No open problems or anomalies' : 'No open problems'}</strong>
                       <span className={cards.sub}>{text}</span>
                     </span>
                   </div>
@@ -95,6 +108,31 @@ function ProblemsCardView({
                       </li>
                     ))}
                   </ul>
+                  {anomalies && anomalies.anomalies.length > 0 ? (
+                    <div className={cards.lane} data-testid="cs-anomalies">
+                      <span className={cards.laneLabel}>Active anomalies ({anomalies.active})</span>
+                      <ul className={cards.anomalyList}>
+                        {anomalies.anomalies.map((anomaly, index) => (
+                          <li
+                            key={`${anomaly.title}-${index}`}
+                            className={cards.anomalyRow}
+                            data-tone={anomaly.tone ?? 'warning'}
+                          >
+                            <span className={cards.dot} aria-hidden="true" />
+                            <span>
+                              {anomaly.title}
+                              {anomaly.system ? (
+                                <span className={cards.sub}>{` - ${anomaly.system}`}</span>
+                              ) : null}
+                            </span>
+                            <span className={cards.sub}>
+                              {formatRelativeTime({ value: anomaly.at, now }) ?? ''}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
                 </div>
               );
             }}

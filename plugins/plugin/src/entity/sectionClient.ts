@@ -3,6 +3,7 @@ import type {
   WidgetDataEnvelope,
   WidgetDescriptor,
   WidgetEnvironment,
+  WidgetFilter,
 } from '@checkstack/backstage-plugin-common';
 
 import type { CheckstackApi } from '../api/client';
@@ -126,4 +127,57 @@ export const loadWidgetData = ({
     key: `data|${widgetId}|${entityRef}|${environment}`,
     force,
     load: () => api.resolveWidgetData({ widgetId, entityRef, environment }),
+  });
+
+/**
+ * The widgets the `home` surface serves the viewer. The overview sections read
+ * their instance-scope widgets from this one list, so a page with seven
+ * sections lists once. A home widget is not entity-scoped, so the contract's
+ * required entity ref is the viewer's own user ref.
+ */
+export const loadHomeWidgetList = ({
+  api,
+  userRef,
+  environment = 'production',
+  force,
+}: {
+  api: CheckstackApi;
+  userRef: string;
+  environment?: WidgetEnvironment;
+  force?: boolean;
+}): Promise<WidgetDescriptor[]> =>
+  memo({
+    api,
+    key: `home-list|${userRef}|${environment}`,
+    force,
+    load: () => api.listWidgets({ surface: 'home', entityRef: userRef, environment }),
+  });
+
+/** One instance-scope widget's payload for the viewer, with its filter. */
+export const loadInstanceWidgetData = ({
+  api,
+  widgetId,
+  userRef,
+  filter,
+  environment = 'production',
+  force,
+}: {
+  api: CheckstackApi;
+  widgetId: string;
+  userRef: string;
+  filter?: WidgetFilter;
+  environment?: WidgetEnvironment;
+  force?: boolean;
+}): Promise<WidgetDataEnvelope> =>
+  memo({
+    api,
+    key: `instance|${widgetId}|${userRef}|${environment}|${filter?.groupId ?? ''}|${filter?.mineOnly ? 'mine' : ''}`,
+    force,
+    load: () =>
+      api.resolveWidgetData({
+        widgetId,
+        entityRef: userRef,
+        environment,
+        ...(filter && (filter.groupId || filter.mineOnly) ? { filter } : {}),
+      }),
   });

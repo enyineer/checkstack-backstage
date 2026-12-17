@@ -1,5 +1,8 @@
 import { Skeleton, Text } from '@backstage/ui';
 
+import type { WidgetDescriptor } from '@checkstack/backstage-plugin-common';
+import { useMemo } from 'react';
+
 import { ConnectCheckstack } from './ConnectCheckstack';
 import { WidgetBody } from './WidgetCard';
 import styles from './surfaces.module.css';
@@ -33,19 +36,51 @@ export const pickWidget = ({
   const needle = widgetId.toLowerCase();
   const exact = widgets.find(widget => widget.descriptor.id === widgetId);
   if (exact) return exact;
-  const suffix = widgets.find(widget =>
+  // The fallbacks stand in for a renamed "my systems" home widget, never for an
+  // instance-scope overview widget that happens to share a word with it.
+  const candidates = widgets.filter(widget => widget.descriptor.scope !== 'instance');
+  const suffix = candidates.find(widget =>
     widget.descriptor.id.toLowerCase().endsWith(`.${needle}`),
   );
   if (suffix) return suffix;
-  return widgets.find(widget =>
+  return candidates.find(widget =>
     widget.descriptor.id.toLowerCase().includes(needle),
   );
 };
 
+/** The one descriptor a home widget renders (exact id, then the hint fallbacks). */
+const pickDescriptor = ({
+  descriptors,
+  widgetId,
+}: {
+  descriptors: WidgetDescriptor[];
+  widgetId: string;
+}): WidgetDescriptor | undefined => {
+  const needle = widgetId.toLowerCase();
+  const candidates = descriptors.filter(descriptor => descriptor.scope !== 'instance');
+  return (
+    descriptors.find(descriptor => descriptor.id === widgetId) ??
+    candidates.find(descriptor => descriptor.id.toLowerCase().endsWith(`.${needle}`)) ??
+    candidates.find(descriptor => descriptor.id.toLowerCase().includes(needle))
+  );
+};
+
 export function HomeWidgetContent({ widgetId, hint }: HomeWidgetContentProps) {
+  // Read only this widget: the home surface also lists instance-scope widgets
+  // that other extensions render, and each read is a round trip.
+  const select = useMemo(
+    () => (descriptors: WidgetDescriptor[]) => {
+      const picked =
+        pickDescriptor({ descriptors, widgetId }) ??
+        (hint ? pickDescriptor({ descriptors, widgetId: hint }) : undefined);
+      return picked ? [picked] : [];
+    },
+    [widgetId, hint],
+  );
   const surface = useWidgetSurface({
     surface: 'home',
     emptySubject: 'data',
+    select,
   });
 
   if (surface.status === 'needs-connect') {

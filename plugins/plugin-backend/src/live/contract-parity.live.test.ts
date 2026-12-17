@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import {
   BACKSTAGE_LINK_API_BASE_PATH,
@@ -14,6 +14,7 @@ import {
   BACKSTAGE_OAUTH_TOKEN_PATH,
   BACKSTAGE_OAUTH_LINK_MANAGE_SCOPE,
   EMBED_API_BASE_PATH,
+  WIDGET_DATA_LIMITS,
   WIDGET_LAYOUT_SCHEMA_PATH,
   WIDGET_LAYOUT_SCHEMA_SHA256,
   acceptSuggestedLinkInputSchema,
@@ -31,6 +32,7 @@ import {
   restoreEntityLinkInputSchema,
   restoreEntityLinkOutputSchema,
   widgetDataEnvelopeSchema,
+  widgetDescriptorSchema,
 } from '@checkstack/backstage-plugin-common';
 
 import { CheckstackAdmin } from './checkstack-admin';
@@ -63,12 +65,50 @@ interface ProcedureContract {
   basePath: string;
   /** Who Checkstack lets call it; the plugin calls it with a viewer's OAuth token. */
   userType: 'public' | 'authenticated' | 'user';
+  /**
+   * A field Checkstack 1.0.0-rc.12 added (the widget `scope`, the data `filter`).
+   * Against a Checkstack that does not know it (rc.11) the plugin's schemas are
+   * compared WITHOUT it, so the suite passes on both; once the live schema names
+   * the field, the full schema must match exactly.
+   */
+  since?: {
+    field: string;
+    side: 'input' | 'output';
+    legacyInput?: z.ZodType;
+    legacyOutput?: z.ZodType;
+  };
 }
 
 /** Every Checkstack procedure the plugin calls as the viewer. */
 const PROCEDURES: ProcedureContract[] = [
-  { plugin: 'embed', procedure: 'listWidgets', input: listWidgetsInputSchema, output: listWidgetsOutputSchema, basePath: EMBED_API_BASE_PATH, userType: 'public' },
-  { plugin: 'embed', procedure: 'resolveWidgetData', input: resolveWidgetDataInputSchema, output: widgetDataEnvelopeSchema, basePath: EMBED_API_BASE_PATH, userType: 'authenticated' },
+  {
+    plugin: 'embed',
+    procedure: 'listWidgets',
+    input: listWidgetsInputSchema,
+    output: listWidgetsOutputSchema,
+    basePath: EMBED_API_BASE_PATH,
+    userType: 'public',
+    since: {
+      field: 'scope',
+      side: 'output',
+      legacyOutput: z
+        .array(widgetDescriptorSchema.omit({ scope: true }))
+        .max(WIDGET_DATA_LIMITS.maxArrayItems),
+    },
+  },
+  {
+    plugin: 'embed',
+    procedure: 'resolveWidgetData',
+    input: resolveWidgetDataInputSchema,
+    output: widgetDataEnvelopeSchema,
+    basePath: EMBED_API_BASE_PATH,
+    userType: 'authenticated',
+    since: {
+      field: 'filter',
+      side: 'input',
+      legacyInput: resolveWidgetDataInputSchema.omit({ filter: true }),
+    },
+  },
   { plugin: 'embed', procedure: 'resolveEntityLinks', input: resolveEntityLinksInputSchema, output: resolveEntityLinksOutputSchema, basePath: EMBED_API_BASE_PATH, userType: 'public' },
   { plugin: 'backstage', procedure: 'listLinkReview', output: linkReviewSchema, basePath: BACKSTAGE_LINK_API_BASE_PATH, userType: 'user' },
   { plugin: 'backstage', procedure: 'acceptSuggestedLink', input: acceptSuggestedLinkInputSchema, output: acceptSuggestedLinkOutputSchema, basePath: BACKSTAGE_LINK_API_BASE_PATH, userType: 'user' },
@@ -86,7 +126,7 @@ describeLive('plugin contract against a live Checkstack', () => {
     await admin.enableOAuth();
   }, 60_000);
 
-  describe.each(PROCEDURES)('$plugin.$procedure', ({ plugin, procedure, input, output, basePath, userType }) => {
+  describe.each(PROCEDURES)('$plugin.$procedure', ({ plugin, procedure, input, output, basePath, userType, since }) => {
     let doc: EndpointDoc;
 
     beforeAll(async () => {
@@ -105,9 +145,17 @@ describeLive('plugin contract against a live Checkstack', () => {
       expect(doc.userType).toBe(userType);
     });
 
+    /** Whether the live schema already names the rc.12 field of this procedure. */
+    const hasSince = () =>
+      since === undefined ||
+      JSON.stringify(since.side === 'input' ? doc.inputSchema : doc.outputSchema).includes(
+        `"${since.field}"`,
+      );
+
     if (input) {
       it('accepts the request the plugin sends', () => {
-        expect(diffAgainstLive({ zodSchema: input, io: 'input', live: doc.inputSchema })).toEqual([]);
+        const schema = hasSince() ? input : (since?.legacyInput ?? input);
+        expect(diffAgainstLive({ zodSchema: schema, io: 'input', live: doc.inputSchema })).toEqual([]);
       });
     } else {
       it('takes no input, like the plugin sends none', () => {
@@ -116,7 +164,8 @@ describeLive('plugin contract against a live Checkstack', () => {
     }
 
     it('returns the response the plugin parses', () => {
-      expect(diffAgainstLive({ zodSchema: output, io: 'output', live: doc.outputSchema })).toEqual([]);
+      const schema = hasSince() ? output : (since?.legacyOutput ?? output);
+      expect(diffAgainstLive({ zodSchema: schema, io: 'output', live: doc.outputSchema })).toEqual([]);
     });
   });
 

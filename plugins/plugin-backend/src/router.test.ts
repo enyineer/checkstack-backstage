@@ -295,6 +295,27 @@ describe('checkstack backend router', () => {
     expect(denied.status).toBe(403);
   });
 
+  it('refuses an overview filter that is not a group id or a flag, before calling Checkstack', async () => {
+    const start = await fetch(`${base}/connect/start`, { method: 'POST' });
+    const { authorizationUrl } = (await start.json()) as { authorizationUrl: string };
+    const state = new URL(authorizationUrl).searchParams.get('state');
+    await fetch(`${base}/oauth/callback?code=c&state=${state}`);
+    const before = checkstack.calls.length;
+
+    const response = await fetch(`${base}/embed/resolveWidgetData`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        widgetId: 'healthcheck.fleetHealth',
+        entityRef: 'user:default/alex',
+        environment: 'production',
+        filter: { groupId: 'x'.repeat(500) },
+      }),
+    });
+    expect(response.ok).toBe(false);
+    expect(checkstack.calls.slice(before).some(call => call.endsWith('/resolveWidgetData'))).toBe(false);
+  });
+
   it('returns 401 for a read before connecting', async () => {
     const response = await fetch(`${base}/embed/listWidgets`, {
       method: 'POST',

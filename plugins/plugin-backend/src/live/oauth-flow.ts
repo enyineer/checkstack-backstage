@@ -40,14 +40,24 @@ export async function registerBackstageClient({
   scaffolderActions?: boolean;
 }) {
   const redirectUri = `${redirectBase}${BACKSTAGE_OAUTH_REDIRECT_PATH}`;
-  const result = await registerClient({
-    fetchImpl: fetch,
-    baseUrl,
-    redirectUri,
-    manageLinks,
-    scaffolderActions,
-  });
-  return { client: result.client, redirectUri };
+  // Checkstack rate-limits Dynamic Client Registration, and every live suite
+  // registers clients: wait out the window instead of failing the suite.
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const result = await registerClient({
+        fetchImpl: fetch,
+        baseUrl,
+        redirectUri,
+        manageLinks,
+        scaffolderActions,
+      });
+      return { client: result.client, redirectUri };
+    } catch (error) {
+      const limited = error instanceof Error && error.message.includes('429');
+      if (!limited || attempt >= 8) throw error;
+      await new Promise(resolve => setTimeout(resolve, 15_000));
+    }
+  }
 }
 
 /** Authorize as the signed-in admin and exchange the code, like Connect. */

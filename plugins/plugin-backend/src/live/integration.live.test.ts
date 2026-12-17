@@ -1,6 +1,10 @@
 import {
   CHECKSTACK_WIDGET_IDS,
+  OPTIONAL_SECTION_WIDGET_IDS,
   SECTION_WIDGET_IDS,
+  anomalySectionDataSchema,
+  checkHistoryDataSchema,
+  sloBurnDataSchema,
   healthChecksDataSchema,
   healthSummaryDataSchema,
   incidentsDataSchema,
@@ -247,7 +251,9 @@ describeLive('plugin against a live Checkstack', () => {
       };
 
       it('names every widget the cards read, and the schemas cover them all', () => {
-        const ids = Object.values(SECTION_WIDGET_IDS).flat();
+        const ids = Object.values(SECTION_WIDGET_IDS)
+          .flat()
+          .filter(id => !OPTIONAL_SECTION_WIDGET_IDS.includes(id));
         expect(ids.sort()).toEqual(Object.keys(cardSchemas).sort());
         for (const id of ids) {
           expect(CHECKSTACK_WIDGET_IDS['entity-section']).toContain(id);
@@ -281,6 +287,34 @@ describeLive('plugin against a live Checkstack', () => {
         expect(maintenance.windows.map(window => window.title)).toContain(
           'Contract suite maintenance',
         );
+      }, 60_000);
+
+      // rc.12 added three entity widgets. They are optional for the cards, so an
+      // rc.11 server passes; `CHECKSTACK_LIVE_EXPECT_OVERVIEW=1` (the source
+      // build) makes them required.
+      it('parses the rc.12 entity widgets when Checkstack serves them', async () => {
+        const optional = {
+          'healthcheck.checkHistory': checkHistoryDataSchema,
+          'anomaly.activeSection': anomalySectionDataSchema,
+          'slo.burn': sloBurnDataSchema,
+        } as const;
+        expect(Object.keys(optional).sort()).toEqual([...OPTIONAL_SECTION_WIDGET_IDS].sort());
+        const served = (
+          await resolveSurface({ surface: 'entity-section', entityRef: ENTITY_REF })
+        ).map(descriptor => descriptor.id);
+        const present = Object.entries(optional).filter(([widgetId]) => served.includes(widgetId));
+        const missing = Object.keys(optional).filter(widgetId => !served.includes(widgetId));
+        expect(process.env.CHECKSTACK_LIVE_EXPECT_OVERVIEW === '1' ? missing : []).toEqual([]);
+        const results = await Promise.all(
+          present.map(async ([widgetId, schema]) => {
+            const envelope = await embed.resolveWidgetData({
+              accessToken: readOnly.tokens.accessToken,
+              input: { widgetId, entityRef: ENTITY_REF, environment: 'production' },
+            });
+            return { widgetId, ok: schema.safeParse(envelope.data).success };
+          }),
+        );
+        expect(results.filter(result => !result.ok)).toEqual([]);
       }, 60_000);
 
       it('parses the payload of every card widget Checkstack serves for a quiet system', async () => {
