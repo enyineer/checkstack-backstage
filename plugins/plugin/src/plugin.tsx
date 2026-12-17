@@ -83,7 +83,7 @@ const apiExtension = ApiBlueprint.make({
  * The Checkstack tab. It owns the link bar, the environment picker and the
  * connect / not-linked states, and composes whatever sections are attached to
  * its `cards` input: the four Checkstack cards by default, plus any extension
- * a deployment attaches (see the README, "Entity page").
+ * a deployment attaches (see the Entity page docs at https://enyineer.github.io/checkstack/developer-guide/integrations/backstage-plugin/entity-page/).
  */
 const entityTab = EntityContentBlueprint.makeWithOverrides({
   name: 'checkstack',

@@ -220,7 +220,7 @@ describe('the page states', () => {
   });
 });
 
-describe('adding your own section (the README example)', () => {
+describe('adding your own section (the docs example)', () => {
   const custom = OverviewSectionBlueprint.make({
     name: 'status-note',
     params: {

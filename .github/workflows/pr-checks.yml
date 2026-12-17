@@ -6,7 +6,7 @@ name: PR Checks
 #
 # Job graph:
 #   security_deps ── checks (typecheck, lint, test, build, package contents,
-#                            changeset validation)
+#                            changeset validation, docs validation)
 #   workflows        (actionlint + zizmor on .github)
 #   contract         (the plugin's contract suite against the newest
 #                     Checkstack release candidate; also runs daily, see
@@ -108,6 +108,13 @@ jobs:
       - name: Repository script tests
         if: success() || failure()
         run: yarn test:scripts
+
+      # docs/ is published by the Checkstack docs site, which downloads it at a
+      # pinned commit: valid frontmatter, no H1 or dashes, fenced code with a
+      # language, absolute slug links to pages that exist.
+      - name: Docs are valid Starlight content
+        if: success() || failure()
+        run: yarn docs:check
 
   workflows:
     name: Workflow lint

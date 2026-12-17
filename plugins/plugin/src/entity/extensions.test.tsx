@@ -205,7 +205,7 @@ describe('placing a card on the overview', () => {
   });
 });
 
-describe('adding your own section to the tab (the README example)', () => {
+describe('adding your own section to the tab (the docs example)', () => {
   const runbook = EntityCardBlueprint.make({
     name: 'runbook',
     attachTo: { id: CHECKSTACK_TAB_ID, input: 'cards' },
