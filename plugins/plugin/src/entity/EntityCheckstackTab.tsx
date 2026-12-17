@@ -15,7 +15,7 @@ import { EntityIncidentsCard } from './IncidentsCard';
 import { EntityProblemsCard } from './ProblemsCard';
 import { EntitySloCard } from './SloCard';
 import { loadConnection, loadEntityLinks } from './sectionClient';
-import { useConnect } from './useConnect';
+import { useConnect, useOnConnected } from './useConnect';
 
 const ENVIRONMENTS = ['production', 'staging', 'development'];
 
@@ -51,6 +51,7 @@ function useTabGate({
   const [nonce, setNonce] = useState(0);
   const reload = useCallback(() => setNonce(value => value + 1), []);
   const { connect, connecting } = useConnect({ onConnected: reload });
+  useOnConnected({ onConnected: reload });
 
   useEffect(() => {
     let cancelled = false;

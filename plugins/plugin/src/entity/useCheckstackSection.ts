@@ -7,7 +7,7 @@ import type {
 import { useApi } from '@backstage/frontend-plugin-api';
 import { useCallback, useEffect, useState } from 'react';
 
-import { useConnect } from './useConnect';
+import { useConnect, useOnConnected } from './useConnect';
 
 import {
   CheckstackDeniedError,
@@ -91,6 +91,8 @@ export function useCheckstackSection({
 
   const reload = useCallback(() => setNonce(value => value + 1), []);
   const { connect, connecting } = useConnect({ onConnected: reload });
+  // Another card on the page connected the viewer: read again.
+  useOnConnected({ onConnected: reload });
 
   useEffect(() => {
     let cancelled = false;

@@ -1,10 +1,19 @@
 import type { Entity } from '@backstage/catalog-model';
+import {
+  coreExtensionData,
+  createFrontendModule,
+} from '@backstage/frontend-plugin-api';
+import { EntityCardBlueprint } from '@backstage/plugin-catalog-react/alpha';
 import { createTestEntityPage } from '@backstage/plugin-catalog-react/testUtils';
 import { renderTestApp } from '@backstage/frontend-test-utils';
 import { screen, waitFor } from '@testing-library/react';
 
 import { checkstackApiRef } from '../api/client';
-import { checkstackPlugin, CHECKSTACK_TAB_ID } from '../plugin';
+import {
+  checkstackCardOrderDataRef,
+  checkstackPlugin,
+  CHECKSTACK_TAB_ID,
+} from '../plugin';
 import { scriptedApi } from './testApi';
 
 /**
@@ -35,13 +44,15 @@ const render = ({
   entity = annotated,
   extensions = [],
   api = scriptedApi(),
+  modules = [],
 }: {
   entity?: Entity;
   extensions?: Array<Record<string, unknown>>;
   api?: ReturnType<typeof scriptedApi>;
+  modules?: Array<ReturnType<typeof createFrontendModule>>;
 } = {}) => {
   const view = renderTestApp({
-    features: [checkstackPlugin],
+    features: [checkstackPlugin, ...modules],
     extensions: [createTestEntityPage({ entity })],
     apis: [[checkstackApiRef, api]],
     config: { app: { extensions } } as TestAppConfig,
@@ -190,6 +201,57 @@ describe('placing a card on the overview', () => {
     await screen.findByTestId('cs-card-health');
     expect(listWidgets).toHaveBeenCalledWith(
       expect.objectContaining({ environment: 'staging' }),
+    );
+  });
+});
+
+describe('adding your own section to the tab (the README example)', () => {
+  const runbook = EntityCardBlueprint.make({
+    name: 'runbook',
+    attachTo: { id: CHECKSTACK_TAB_ID, input: 'cards' },
+    params: {
+      loader: async () => <div data-testid="runbook-card" data-section="runbook" />,
+      filter: entity => Boolean(entity.metadata.annotations?.['checkstack.dev/system-id']),
+    },
+  });
+  const module = createFrontendModule({ pluginId: 'checkstack', extensions: [runbook] });
+
+  it('renders after the Checkstack cards when it gives no order', async () => {
+    render({ modules: [module] });
+    const tab = await screen.findByTestId('cs-sections');
+    await waitFor(() =>
+      expect(
+        [...tab.querySelectorAll('[data-section]')].map(node => node.getAttribute('data-section')),
+      ).toEqual(['health', 'problems', 'incidents', 'slo', 'runbook']),
+    );
+  });
+
+  it('is placed among the cards by checkstackCardOrderDataRef', async () => {
+    const ordered = EntityCardBlueprint.makeWithOverrides({
+      name: 'ordered',
+      attachTo: { id: CHECKSTACK_TAB_ID, input: 'cards' },
+      output: [
+        coreExtensionData.reactElement,
+        EntityCardBlueprint.dataRefs.filterFunction.optional(),
+        EntityCardBlueprint.dataRefs.filterExpression.optional(),
+        EntityCardBlueprint.dataRefs.type.optional(),
+        checkstackCardOrderDataRef.optional(),
+      ],
+      factory(originalFactory) {
+        return [
+          ...originalFactory({
+            loader: async () => <div data-testid="ordered-card" data-section="ordered" />,
+          }),
+          checkstackCardOrderDataRef(15),
+        ];
+      },
+    });
+    render({ modules: [createFrontendModule({ pluginId: 'checkstack', extensions: [ordered] })] });
+    const tab = await screen.findByTestId('cs-sections');
+    await waitFor(() =>
+      expect(
+        [...tab.querySelectorAll('[data-section]')].map(node => node.getAttribute('data-section')),
+      ).toEqual(['health', 'ordered', 'problems', 'incidents', 'slo']),
     );
   });
 });

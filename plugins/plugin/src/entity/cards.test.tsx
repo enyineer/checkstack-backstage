@@ -1,5 +1,5 @@
 import { TestApiProvider } from '@backstage/frontend-test-utils';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentType } from 'react';
 
@@ -258,6 +258,27 @@ describe('slo card', () => {
     });
     await screen.findByTestId('cs-slo-remaining');
     expect(container.querySelector('[data-tone="danger"]')).not.toBeNull();
+  });
+});
+
+describe('connecting', () => {
+  it('shows a compact prompt per card, and every card reads again when one connects', async () => {
+    const api = scriptedApi({ connected: false });
+    render(
+      <TestApiProvider apis={[[checkstackApiRef, api]]}>
+        <EntityHealthCard entityRef={ENTITY_REF} now={NOW} />
+        <EntitySloCard entityRef={ENTITY_REF} now={NOW} />
+      </TestApiProvider>,
+    );
+    expect(await screen.findAllByTestId('cs-connect')).toHaveLength(2);
+    expect(screen.getAllByTestId('cs-connect-button')).toHaveLength(2);
+    // The viewer connects through one surface; the event reaches every card.
+    api.control.connected = true;
+    act(() => {
+      window.dispatchEvent(new Event('checkstack:connected'));
+    });
+    await waitFor(() => expect(screen.getAllByTestId('cs-card-open')).toHaveLength(2));
+    expect(screen.queryByTestId('cs-connect')).not.toBeInTheDocument();
   });
 });
 

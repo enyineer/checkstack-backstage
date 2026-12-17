@@ -122,9 +122,11 @@ export interface ScriptedApiOptions {
 /** A scripted API that counts its calls. */
 export function scriptedApi(options: ScriptedApiOptions = {}): CheckstackApi & {
   calls: Record<string, number>;
+  /** Mutable: flip `connected` to simulate the viewer connecting. */
+  control: { connected: boolean };
 } {
   const {
-    connected = true,
+    connected: initiallyConnected = true,
     links = [appliedLink],
     served = descriptors,
     data = busyData,
@@ -133,6 +135,7 @@ export function scriptedApi(options: ScriptedApiOptions = {}): CheckstackApi & {
     connectionError,
     hang = false,
   } = options;
+  const control = { connected: initiallyConnected };
   const calls: Record<string, number> = {};
   const count = (name: string) => {
     calls[name] = (calls[name] ?? 0) + 1;
@@ -142,12 +145,13 @@ export function scriptedApi(options: ScriptedApiOptions = {}): CheckstackApi & {
   };
   return {
     calls,
+    control,
     baseUrl: 'https://checkstack.example.com',
     async getConnection() {
       count('getConnection');
       if (hang) return new Promise<never>(() => {});
       if (connectionError) throw new Error(connectionError);
-      return { connected, userRef: 'user:default/alex' };
+      return { connected: control.connected, userRef: 'user:default/alex' };
     },
     async resolveEntityLinks() {
       count('resolveEntityLinks');

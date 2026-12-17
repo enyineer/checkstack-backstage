@@ -11,7 +11,6 @@ import {
 } from '@backstage/ui';
 import type { ReactNode } from 'react';
 
-import { ConnectCheckstack } from '../surfaces/ConnectCheckstack';
 import styles from './cards.module.css';
 import type { SectionState } from './useCheckstackSection';
 import { resolveCheckstackUrl } from './urls';
@@ -40,7 +39,8 @@ export interface SectionCardProps {
  * outcome stays distinct so a failure never reads as an empty section:
  *
  * - `hidden`: the viewer may not read it, render nothing;
- * - `needs-connect`: the Connect Checkstack card;
+ * - `needs-connect`: a compact Connect Checkstack prompt (several cards can be
+ *   placed on one page, so it is not a full-size card each);
  * - `not-linked`: the entity has no applied link;
  * - `error`: the call failed, with Retry.
  */
@@ -59,10 +59,6 @@ export function SectionCard({
   const baseUrl = useCheckstackBaseUrl();
 
   if (state.kind === 'hidden') return null;
-  if (state.kind === 'needs-connect') {
-    return <ConnectCheckstack onConnect={onConnect} connecting={connecting} />;
-  }
-
   const link = state.kind === 'ready' ? state.link : undefined;
   let href: string | undefined;
   if (baseUrl && openUrl) {
@@ -101,6 +97,24 @@ export function SectionCard({
           <div className={styles.body} data-testid="cs-loading">
             <Skeleton height={28} rounded />
             <Skeleton height={48} rounded />
+          </div>
+        ) : null}
+        {state.kind === 'needs-connect' ? (
+          <div className={styles.stateBlock} data-testid="cs-connect">
+            <Text className={styles.muted}>
+              Connect your Checkstack account to see this entity&apos;s{' '}
+              {title.toLowerCase()}. One pop-up, one click if you are already signed
+              in to Checkstack.
+            </Text>
+            <Button
+              size="small"
+              variant="primary"
+              onPress={onConnect}
+              isPending={connecting}
+              data-testid="cs-connect-button"
+            >
+              Connect Checkstack
+            </Button>
           </div>
         ) : null}
         {state.kind === 'not-linked' ? (
