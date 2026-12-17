@@ -14,6 +14,14 @@ const hasIssue = (content: string, part: string) =>
   );
 
 describe('findDocsFileIssues', () => {
+  test('flags frontmatter that is not valid YAML', () => {
+    hasIssue(page('Intro.', 'title: T\ndescription: The tab: what is installed.'), 'not valid YAML');
+  });
+
+  test('accepts a quoted description containing a colon', () => {
+    deepStrictEqual(messages(page('Intro.', 'title: T\ndescription: "The tab: what is installed."')), []);
+  });
+
   test('accepts a valid page', () => {
     deepStrictEqual(
       check(

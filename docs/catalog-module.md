@@ -1,6 +1,6 @@
 ---
-title: Catalog module
-description: The catalog backend module reads the Checkstack annotations from catalog entities and makes no external calls.
+title: "Catalog module"
+description: "The catalog backend module reads the Checkstack annotations from catalog entities and makes no external calls."
 sidebar:
   order: 6
 ---

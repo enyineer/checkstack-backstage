@@ -1,6 +1,6 @@
 ---
-title: Overview page
-description: The Checkstack overview shows the whole instance a viewer may see in seven composable sections; it needs Checkstack 1.0.0-rc.12 or later.
+title: "Overview page"
+description: "The Checkstack overview shows the whole instance a viewer may see in seven composable sections; it needs Checkstack 1.0.0-rc.12 or later."
 sidebar:
   order: 3
 ---

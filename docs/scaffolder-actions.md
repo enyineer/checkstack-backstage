@@ -1,6 +1,6 @@
 ---
-title: Scaffolder actions
-description: The checkstack:* Backstage scaffolder actions: inputs, outputs, permissions, idempotency, dry runs, confirm rules and complete example templates.
+title: "Scaffolder actions"
+description: "The checkstack:* Backstage scaffolder actions: inputs, outputs, permissions, idempotency, dry runs, confirm rules and complete example templates."
 sidebar:
   order: 5
 ---

@@ -1,6 +1,6 @@
 ---
-title: Link review and write access
-description: The link review view wires Link, Reject and Restore to Checkstack as the viewer, and checkstack.allowLinkManagement turns the writes on.
+title: "Link review and write access"
+description: "The link review view wires Link, Reject and Restore to Checkstack as the viewer, and checkstack.allowLinkManagement turns the writes on."
 sidebar:
   order: 7
 ---

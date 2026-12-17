@@ -1,6 +1,6 @@
 ---
-title: Configuration reference
-description: Every app-config.yaml key of the Checkstack Backstage plugins, with type, default and description, plus the extension config options.
+title: "Configuration reference"
+description: "Every app-config.yaml key of the Checkstack Backstage plugins, with type, default and description, plus the extension config options."
 sidebar:
   order: 9
 ---

@@ -1,3 +1,4 @@
+import { parse as parseYaml } from 'yaml';
 /**
  * Validates the Starlight pages in `docs/`, which the Checkstack documentation
  * site downloads at a pinned commit and publishes. The rules mirror what that
@@ -33,20 +34,25 @@ function slugOf(file: string): string {
 function readFrontmatter(lines: string[]): {
   fields: Map<string, string>;
   bodyStart: number;
+  yamlError?: string;
 } | undefined {
   if (lines[0]?.trim() !== '---') return undefined;
   const end = lines.findIndex((line, index) => index > 0 && line.trim() === '---');
   if (end === -1) return undefined;
   const fields = new Map<string, string>();
-  for (const line of lines.slice(1, end)) {
-    const match = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line);
-    if (!match) continue;
-    let value = (match[2] ?? '').trim();
-    const quote = value[0];
-    if ((quote === '"' || quote === "'") && value.at(-1) === quote && value.length >= 2) {
-      value = value.slice(1, -1);
-    }
-    fields.set(match[1]!, value);
+  // Parse with a real YAML parser, as Astro does: an unquoted
+  // `description: a: b` is invalid YAML and breaks the Checkstack docs build.
+  let data: unknown;
+  try {
+    data = parseYaml(lines.slice(1, end).join('\n'));
+  } catch (error) {
+    return { fields, bodyStart: end + 1, yamlError: String((error as Error).message).split('\n')[0] };
+  }
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) {
+    return { fields, bodyStart: end + 1, yamlError: 'frontmatter is not a YAML mapping' };
+  }
+  for (const [key, value] of Object.entries(data)) {
+    if (typeof value === 'string' || typeof value === 'number') fields.set(key, String(value));
   }
   return { fields, bodyStart: end + 1 };
 }
@@ -91,6 +97,8 @@ export function findDocsFileIssues({
   const frontmatter = readFrontmatter(lines);
   if (!frontmatter) {
     add('missing frontmatter (a `---` block with `title` and `description`)');
+  } else if (frontmatter.yamlError !== undefined) {
+    add(`frontmatter is not valid YAML: ${frontmatter.yamlError}`);
   } else {
     const title = frontmatter.fields.get('title');
     const description = frontmatter.fields.get('description');
