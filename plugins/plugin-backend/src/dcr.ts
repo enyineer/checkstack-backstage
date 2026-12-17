@@ -39,6 +39,8 @@ export interface RegisterClientOptions {
   staticClient?: { clientId: string; clientSecret: string };
   /** Also declare the link-management rule (see `checkstack.allowLinkManagement`). */
   manageLinks?: boolean;
+  /** Also declare the scaffolder action rules (see `checkstack.allowScaffolderActions`). */
+  scaffolderActions?: boolean;
 }
 
 /** Register (or fall back to) the Backstage client at Checkstack. */
@@ -48,6 +50,7 @@ export async function registerClient({
   redirectUri,
   staticClient,
   manageLinks = false,
+  scaffolderActions = false,
 }: RegisterClientOptions): Promise<RegisterClientResult> {
   if (staticClient) {
     return {
@@ -70,7 +73,7 @@ export async function registerClient({
       token_endpoint_auth_method: BACKSTAGE_OAUTH_TOKEN_ENDPOINT_AUTH_METHOD,
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
-      scope: backstageOauthScopes({ manageLinks }).join(' '),
+      scope: backstageOauthScopes({ manageLinks, scaffolderActions }).join(' '),
     }),
   });
 

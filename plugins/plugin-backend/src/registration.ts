@@ -59,6 +59,7 @@ export async function resolveRegistration({
       baseUrl: config.baseUrl,
       redirectUri,
       manageLinks: config.allowLinkManagement,
+      scaffolderActions: config.allowScaffolderActions,
     });
     await tokenStore.saveClient({
       baseUrl: config.baseUrl,

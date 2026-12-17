@@ -35,6 +35,15 @@ export interface CheckstackConfig {
    * When on, the connection also requests the one `catalog.system.manage` rule.
    */
   allowLinkManagement: boolean;
+  /**
+   * Let the scaffolder module's actions call Checkstack AS the template runner.
+   * Off by default: the connection is then read-only. When on, the connection
+   * also requests exactly the two rules the actions need
+   * (`catalog.system.manage`, `healthcheck.healthcheck.manage`), and the
+   * `/actions/call` route is served; Checkstack still applies the runner's own
+   * access to every call.
+   */
+  allowScaffolderActions: boolean;
 }
 
 /** Read and validate the Checkstack config from the Backstage config. */
@@ -76,5 +85,7 @@ export function readCheckstackConfig({ config }: { config: Config }): Checkstack
     backendBaseUrl: backendBaseUrl.replace(/\/$/, ''),
     allowLinkManagement:
       config.getOptionalBoolean('checkstack.allowLinkManagement') ?? false,
+    allowScaffolderActions:
+      config.getOptionalBoolean('checkstack.allowScaffolderActions') ?? false,
   };
 }

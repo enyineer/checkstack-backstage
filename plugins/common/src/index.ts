@@ -159,9 +159,11 @@ export {
   BACKSTAGE_OAUTH_REGISTRATION_METHOD,
   BACKSTAGE_OAUTH_REVOCATION_PATH,
   BACKSTAGE_OAUTH_LINK_MANAGE_SCOPE,
+  BACKSTAGE_OAUTH_SCAFFOLDER_SCOPES,
   BACKSTAGE_OAUTH_SCOPES,
   backstageOauthScopes,
   scopesAllowLinkManagement,
+  scopesAllowScaffolderActions,
   BACKSTAGE_OAUTH_TOKEN_ENDPOINT_AUTH_METHOD,
   BACKSTAGE_OAUTH_TOKEN_PATH,
   BACKSTAGE_STATIC_CLIENT_CONFIG,
@@ -213,3 +215,15 @@ export {
 } from './backstage-contract';
 
 export { CHECKSTACK_WIDGET_IDS } from './widget-ids';
+export {
+  ACTIONS_CALL_PATH,
+  ACTION_ERROR_CODES,
+  ACTION_PROCEDURES,
+  ACTION_WRITE_PROCEDURES,
+  actionCallInputSchema,
+  actionErrorSchema,
+  actionProcedureSchema,
+  type ActionCallInput,
+  type ActionError,
+  type ActionProcedure,
+} from './actions';

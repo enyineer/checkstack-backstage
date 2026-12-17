@@ -72,6 +72,12 @@ export const connectionStateSchema = z.object({
    * offering a button that would be denied.
    */
   canManage: z.boolean().optional(),
+  /**
+   * Whether the stored Checkstack token carries the rules the scaffolder actions
+   * need. `false` until the viewer reconnects after `checkstack.allowScaffolderActions`
+   * was turned on; absent when the option is off.
+   */
+  canScaffold: z.boolean().optional(),
 });
 export type ConnectionState = z.infer<typeof connectionStateSchema>;
 

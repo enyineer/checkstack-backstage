@@ -1,5 +1,8 @@
 import {
+  ACTIONS_CALL_PATH,
+  ACTION_WRITE_PROCEDURES,
   acceptSuggestedLinkInputSchema,
+  actionCallInputSchema,
   getLinkReviewEntryInputSchema,
   listWidgetsInputSchema,
   rejectEntityLinkInputSchema,
@@ -7,6 +10,7 @@ import {
   resolveWidgetDataInputSchema,
   restoreEntityLinkInputSchema,
   scopesAllowLinkManagement,
+  scopesAllowScaffolderActions,
 } from '@checkstack/backstage-plugin-common';
 import type {
   HttpAuthService,
@@ -17,6 +21,7 @@ import type { Request, Response } from 'express';
 
 import type { CheckstackConfig } from './config';
 import { redirectUriFor } from './dcr';
+import { ActionCallError, ActionsProxy } from './actions-proxy';
 import { EmbedProxy } from './embed-proxy';
 import { EmbedDeniedError, EmbedUnauthorizedError } from './orpc-transport';
 import type { LinkReviewProxy } from './link-review-proxy';
@@ -48,6 +53,8 @@ export interface RouterOptions {
   embedProxy: EmbedProxy;
   /** The proxy of the Checkstack linking procedures (link review Link/Reject). */
   linkReviewProxy: LinkReviewProxy;
+  /** The proxy of the scaffolder action calls (served only with `allowScaffolderActions`). */
+  actionsProxy: ActionsProxy;
   fetchImpl: typeof fetch;
   logger: LoggerService;
   httpAuth: HttpAuthService;
@@ -82,6 +89,7 @@ export function createRouter(options: RouterOptions): Router {
     tokenStore,
     embedProxy,
     linkReviewProxy,
+    actionsProxy,
     fetchImpl,
     logger,
     httpAuth,
@@ -251,6 +259,9 @@ export function createRouter(options: RouterOptions): Router {
       // is on, so this is false until the viewer (re)connects with it; the
       // surfaces then hide the actions (a denied action is never shown).
       canManage: scopesAllowLinkManagement({ scopes: tokens.scopes }),
+      ...(config.allowScaffolderActions
+        ? { canScaffold: scopesAllowScaffolderActions({ scopes: tokens.scopes }) }
+        : {}),
       checkstackUser: {
         id: profile?.id ?? tokens.identity?.sub ?? userEntityRef,
         name: profile?.name ?? tokens.identity?.name ?? tokens.identity?.sub ?? userEntityRef,
@@ -292,6 +303,7 @@ export function createRouter(options: RouterOptions): Router {
         state,
         codeChallenge: challenge,
         manageLinks: config.allowLinkManagement,
+        scaffolderActions: config.allowScaffolderActions,
       }),
     });
   });
@@ -469,6 +481,80 @@ export function createRouter(options: RouterOptions): Router {
         input: getLinkReviewEntryInputSchema.parse(body),
       }),
     );
+  });
+
+  // The scaffolder actions' route. The module calls it with an on-behalf-of
+  // token for the template runner, so `userEntityRefOf` is the RUNNER, and the
+  // call uses the runner's own Checkstack token: there is no service identity.
+  // Every refusal carries a stable `code` and a message a template author can
+  // act on.
+  router.post(ACTIONS_CALL_PATH, async (req, res) => {
+    if (!config.allowScaffolderActions) {
+      res.status(403).json({
+        code: 'scaffolder-actions-disabled',
+        message:
+          'The Checkstack scaffolder actions are off. Set `checkstack.allowScaffolderActions: true` in app-config.yaml.',
+      });
+      return;
+    }
+    const userEntityRef = await userEntityRefOf(req);
+    if (!userEntityRef) {
+      res.status(401).json({
+        code: 'not-connected',
+        message:
+          'The Checkstack scaffolder actions run as the person who started the template. This run has no signed-in user.',
+      });
+      return;
+    }
+    const parsed = actionCallInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        code: 'checkstack-error',
+        status: 400,
+        message: `Not an allowed Checkstack call: ${parsed.error.issues.map(issue => issue.message).join('; ')}`,
+      });
+      return;
+    }
+    const { procedure, input } = parsed.data;
+    const { tokens } = await connectionStateOf(userEntityRef);
+    if (!tokens) {
+      res.status(401).json({
+        code: 'not-connected',
+        message: `${userEntityRef} has not connected a Checkstack account. Open the Checkstack page in Backstage (/checkstack), choose Connect Checkstack, then run the template again.`,
+      });
+      return;
+    }
+    if (
+      ACTION_WRITE_PROCEDURES.includes(procedure) &&
+      !scopesAllowScaffolderActions({ scopes: tokens.scopes })
+    ) {
+      res.status(403).json({
+        code: 'missing-scope',
+        message: `${userEntityRef} connected Checkstack before the scaffolder actions were enabled, so the connection is read-only. Reconnect Checkstack from /checkstack in Backstage, then run the template again.`,
+      });
+      return;
+    }
+    try {
+      const output = await withAccessToken(userEntityRef, accessToken =>
+        actionsProxy.call({ accessToken, procedure, input }),
+      );
+      res.json({ output });
+    } catch (error) {
+      if (error instanceof EmbedUnauthorizedError) {
+        res.status(401).json({ code: 'not-connected', message: error.message });
+        return;
+      }
+      if (error instanceof ActionCallError) {
+        res.status(error.status === 403 ? 403 : 422).json({
+          code: error.status === 403 ? 'denied' : 'checkstack-error',
+          status: error.status,
+          message: error.message,
+        });
+        return;
+      }
+      logger.error(`Checkstack scaffolder action ${procedure} failed: ${String(error)}`);
+      res.status(502).json({ code: 'unreachable', message: 'Checkstack is unreachable.' });
+    }
   });
 
   return router;

@@ -102,6 +102,7 @@ export function buildAuthorizationUrl({
   state,
   codeChallenge,
   manageLinks = false,
+  scaffolderActions = false,
 }: {
   baseUrl: string;
   clientId: string;
@@ -110,12 +111,14 @@ export function buildAuthorizationUrl({
   codeChallenge: string;
   /** Also request the link-management rule (see `checkstack.allowLinkManagement`). */
   manageLinks?: boolean;
+  /** Also request the rules the scaffolder actions need (`checkstack.allowScaffolderActions`). */
+  scaffolderActions?: boolean;
 }): string {
   const url = new URL(`${baseUrl}${BACKSTAGE_OAUTH_AUTHORIZATION_PATH}`);
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('client_id', clientId);
   url.searchParams.set('redirect_uri', redirectUri);
-  url.searchParams.set('scope', backstageOauthScopes({ manageLinks }).join(' '));
+  url.searchParams.set('scope', backstageOauthScopes({ manageLinks, scaffolderActions }).join(' '));
   url.searchParams.set('state', state);
   url.searchParams.set('code_challenge', codeChallenge);
   url.searchParams.set('code_challenge_method', BACKSTAGE_OAUTH_PKCE_METHOD);

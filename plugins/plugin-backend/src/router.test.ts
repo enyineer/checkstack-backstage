@@ -10,6 +10,7 @@ import type { Knex } from 'knex';
 
 import type { CheckstackConfig } from './config';
 import { deriveKey } from './crypto';
+import { ActionsProxy } from './actions-proxy';
 import { EmbedProxy } from './embed-proxy';
 import { LinkReviewProxy } from './link-review-proxy';
 import { createRouter } from './router';
@@ -35,6 +36,7 @@ const config: CheckstackConfig = {
   tokenEncryptionSecretSource: 'config',
   backendBaseUrl: 'https://backstage.example.com',
   allowLinkManagement: false,
+  allowScaffolderActions: false,
 };
 
 const jsonResponse = ({ status, body }: { status: number; body: unknown }) =>
@@ -168,6 +170,7 @@ describe('checkstack backend router', () => {
         tokenStore,
         embedProxy: new EmbedProxy({ fetchImpl: checkstack.fetchImpl, baseUrl: config.baseUrl }),
         linkReviewProxy: new LinkReviewProxy({ fetchImpl: checkstack.fetchImpl, baseUrl: config.baseUrl }),
+        actionsProxy: new ActionsProxy({ fetchImpl: checkstack.fetchImpl, baseUrl: config.baseUrl }),
         fetchImpl: checkstack.fetchImpl,
         logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn(), child: jest.fn() } as never,
         httpAuth: {

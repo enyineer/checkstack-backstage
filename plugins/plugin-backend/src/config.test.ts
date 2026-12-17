@@ -28,6 +28,26 @@ describe('readCheckstackConfig', () => {
     expect(readCheckstackConfig({ config }).allowLinkManagement).toBe(true);
   });
 
+  it('turns the scaffolder actions on only when asked', () => {
+    const base = {
+      baseUrl: 'https://checkstack.example.com',
+      tokenEncryptionSecret: 'x',
+    };
+    const backend = { baseUrl: 'https://backstage.example.com' };
+    expect(
+      readCheckstackConfig({ config: new ConfigReader({ checkstack: base, backend }) })
+        .allowScaffolderActions,
+    ).toBe(false);
+    expect(
+      readCheckstackConfig({
+        config: new ConfigReader({
+          checkstack: { ...base, allowScaffolderActions: true },
+          backend,
+        }),
+      }).allowScaffolderActions,
+    ).toBe(true);
+  });
+
   it('requires checkstack.baseUrl', () => {
     const config = new ConfigReader({
       checkstack: { tokenEncryptionSecret: 'x' },

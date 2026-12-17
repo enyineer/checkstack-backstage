@@ -19,6 +19,7 @@ const config: CheckstackConfig = {
   tokenEncryptionSecretSource: 'config',
   backendBaseUrl: 'https://backstage.example.com',
   allowLinkManagement: false,
+  allowScaffolderActions: false,
 };
 
 describe('buildSetupCheck', () => {

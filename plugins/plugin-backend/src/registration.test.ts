@@ -16,6 +16,7 @@ const baseConfig = (overrides: Partial<CheckstackConfig> = {}): CheckstackConfig
   tokenEncryptionSecretSource: 'config',
   backendBaseUrl: 'https://backstage.example.com',
   allowLinkManagement: false,
+  allowScaffolderActions: false,
   ...overrides,
 });
 
