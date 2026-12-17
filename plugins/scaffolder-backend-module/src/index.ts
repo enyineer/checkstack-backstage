@@ -4,7 +4,7 @@
 // `@checkstack/backstage-plugin-backend` and set
 // `checkstack.allowScaffolderActions: true`.
 
-export { default, scaffolderModuleCheckstack } from './module';
+export { createCheckstackActions, default, scaffolderModuleCheckstack } from './module';
 export {
   CheckstackActionError,
   CheckstackActionsClient,

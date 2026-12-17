@@ -3400,7 +3400,6 @@ __metadata:
   resolution: "@checkstack/backstage-plugin-scaffolder-backend-module@workspace:plugins/scaffolder-backend-module"
   dependencies:
     "@backstage/backend-plugin-api": "npm:^1.12.0"
-    "@backstage/backend-test-utils": "npm:^1.13.0"
     "@backstage/cli": "npm:^0.36.8"
     "@backstage/plugin-scaffolder-node": "npm:^2.0.0"
     "@backstage/plugin-scaffolder-node-test-utils": "npm:^0.3.18"
@@ -10312,6 +10311,11 @@ __metadata:
     jsdom: "npm:^27.1.0"
     prettier: "npm:^2.3.2"
     typescript: "npm:~5.9.0"
+  dependenciesMeta:
+    better-sqlite3@13.2.0:
+      built: false
+    cpu-features:
+      built: false
   languageName: unknown
   linkType: soft
 

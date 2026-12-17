@@ -1,17 +1,15 @@
-import { startTestBackend } from '@backstage/backend-test-utils';
-import { scaffolderActionsExtensionPoint } from '@backstage/plugin-scaffolder-node';
+import { createCheckstackActions } from './module';
+import type { CheckstackActionsClient } from './client';
 
-import { scaffolderModuleCheckstack } from './module';
-
-describe('scaffolderModuleCheckstack', () => {
-  it('registers the ten checkstack actions with the scaffolder', async () => {
-    const addActions = jest.fn();
-    await startTestBackend({
-      extensionPoints: [[scaffolderActionsExtensionPoint, { addActions }]],
-      features: [scaffolderModuleCheckstack],
-    });
-    expect(addActions).toHaveBeenCalledTimes(1);
-    const ids = (addActions.mock.calls[0] as Array<{ id: string }>).map(action => action.id).sort();
+describe('createCheckstackActions', () => {
+  it('builds the ten checkstack actions the module registers', () => {
+    const caller = { call: jest.fn() } as unknown as CheckstackActionsClient;
+    const ids = createCheckstackActions({
+      caller,
+      baseUrl: 'https://checkstack.example',
+    })
+      .map(action => action.id)
+      .sort();
     expect(ids).toEqual([
       'checkstack:healthcheck:create',
       'checkstack:healthcheck:delete',

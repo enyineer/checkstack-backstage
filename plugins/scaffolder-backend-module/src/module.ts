@@ -1,4 +1,7 @@
-import { coreServices, createBackendModule } from '@backstage/backend-plugin-api';
+import {
+  coreServices,
+  createBackendModule,
+} from '@backstage/backend-plugin-api';
 import { scaffolderActionsExtensionPoint } from '@backstage/plugin-scaffolder-node';
 
 import { createHealthcheckCreateAction } from './actions/healthcheck-create';
@@ -12,6 +15,33 @@ import { createSystemLookupAction } from './actions/system-lookup';
 import { createSystemUnlinkEntityAction } from './actions/system-unlink-entity';
 import { createSystemUpdateAction } from './actions/system-update';
 import { CheckstackActionsClient } from './client';
+
+/**
+ * Every `checkstack:*` action the module registers, built from its dependencies.
+ *
+ * @public
+ */
+export function createCheckstackActions({
+  caller,
+  baseUrl,
+}: {
+  caller: CheckstackActionsClient;
+  baseUrl: string;
+}) {
+  const deps = { caller, baseUrl };
+  return [
+    createSystemLookupAction(deps),
+    createSystemCreateAction(deps),
+    createHealthcheckCreateAction(deps),
+    createSystemLinkEntityAction(deps),
+    createSystemUpdateAction(deps),
+    createSystemDeleteAction(deps),
+    createHealthcheckUpdateAction(deps),
+    createHealthcheckDeleteAction(deps),
+    createHealthcheckDetachAction(deps),
+    createSystemUnlinkEntityAction(deps),
+  ];
+}
 
 /**
  * The Checkstack scaffolder backend module.
@@ -33,21 +63,11 @@ export const scaffolderModuleCheckstack = createBackendModule({
         config: coreServices.rootConfig,
       },
       async init({ scaffolder, auth, discovery, config }) {
-        const baseUrl = (config.getOptionalString('checkstack.baseUrl') ?? '').replace(/\/$/, '');
+        const baseUrl = (
+          config.getOptionalString('checkstack.baseUrl') ?? ''
+        ).replace(/\/$/, '');
         const caller = new CheckstackActionsClient({ auth, discovery });
-        const deps = { caller, baseUrl };
-        scaffolder.addActions(
-          createSystemLookupAction(deps),
-          createSystemCreateAction(deps),
-          createHealthcheckCreateAction(deps),
-          createSystemLinkEntityAction(deps),
-          createSystemUpdateAction(deps),
-          createSystemDeleteAction(deps),
-          createHealthcheckUpdateAction(deps),
-          createHealthcheckDeleteAction(deps),
-          createHealthcheckDetachAction(deps),
-          createSystemUnlinkEntityAction(deps),
-        );
+        scaffolder.addActions(...createCheckstackActions({ caller, baseUrl }));
       },
     });
   },
