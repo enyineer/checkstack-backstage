@@ -2,7 +2,7 @@
  * Run the live contract suite against a Checkstack release candidate.
  *
  *   yarn test:live:docker                  # newest 1.x release or rc on ghcr.io
- *   CHECKSTACK_IMAGE_TAG=1.0.0-rc.26 yarn test:live:docker   # pin a tag
+ *   CHECKSTACK_IMAGE_TAG=1.0.0-rc.27 yarn test:live:docker   # pin a tag
  *   yarn test:live:docker --keep           # leave the stack running afterwards
  *
  * It resolves the image tag, starts Checkstack with Postgres through docker
@@ -98,7 +98,10 @@ async function main(): Promise<number> {
   console.log(`Checkstack URL:   ${baseUrl} (compose project ${project})`);
 
   try {
-    if (compose({ args: ['pull'], env }) !== 0) throw new Error('docker compose pull failed');
+    // Only what is missing, so an image built on this machine works too.
+    if (compose({ args: ['pull', '--policy', 'missing'], env }) !== 0) {
+      throw new Error('docker compose pull failed');
+    }
     if (compose({ args: ['up', '-d'], env }) !== 0) throw new Error('docker compose up failed');
     await waitForCheckstack({ baseUrl });
 

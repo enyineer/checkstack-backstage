@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import {
   ACTIONS_CALL_PATH,
   ACTION_DELETE_PROCEDURES,
@@ -178,7 +180,7 @@ export function createRouter(options: RouterOptions): Router {
         return fn(tokens.accessToken);
       }
       const lockKey = `${userEntityRef}|${config.baseUrl}|${client.clientId}`;
-      const owner = `${process.pid}-${Date.now()}`;
+      const owner = randomUUID();
       const acquired = await tokenStore.acquireRefreshLock({
         lockKey,
         owner,

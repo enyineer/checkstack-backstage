@@ -18,7 +18,7 @@ import { widgetToneSchema } from './tokens';
  * payload with these schemas.
  */
 
-/** The oldest Checkstack this plugin supports (its release candidates from rc.25 on count). */
+/** The oldest Checkstack this plugin supports (its release candidates from 1.0.0-rc.27 on count). */
 export const MIN_CHECKSTACK_VERSION = '1.0';
 
 /** The widget id behind each overview section (`<plugin>.<widget>`). */

@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import type { LoggerService } from '@backstage/backend-plugin-api';
 import {
   BACKSTAGE_OAUTH_SCOPES,
@@ -110,7 +112,7 @@ export async function resolveRegistration({
   if (usable(stored)) return stored;
 
   const lockKey = `registration|${baseUrl}`;
-  const owner = `${process.pid}-${Date.now()}`;
+  const owner = randomUUID();
   if (!(await tokenStore.acquireRefreshLock({ lockKey, owner, ttlMs: REGISTRATION_LEASE_MS }))) {
     // Another replica is registering, or an attempt just failed.
     for (let attempt = 0; attempt < 5; attempt += 1) {

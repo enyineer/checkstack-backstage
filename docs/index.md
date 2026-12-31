@@ -25,7 +25,7 @@ Five packages, all built against the [Checkstack Backstage interface](/checkstac
 
 | Component | Supported |
 | --- | --- |
-| Checkstack | 1.0 and later (its release candidates from 1.0.0-rc.26 on count). Older versions are not supported. The newest release or release candidate is tested every day against the plugin's contract suite. |
+| Checkstack | 1.0 and later (its release candidates from 1.0.0-rc.27 on count). Older versions are not supported. The newest release or release candidate is tested every day against the plugin's contract suite. |
 | Backstage | 1.57 and later, New Frontend System and new backend system |
 | Node.js | 24 or later |
 

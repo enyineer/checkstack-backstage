@@ -9,7 +9,7 @@ Install the three packages that carry code (the shared types come as a dependenc
 
 ## Install the packages
 
-The plugin needs Checkstack 1.0 or later (release candidates from 1.0.0-rc.26 on count).
+The plugin needs Checkstack 1.0 or later (release candidates from 1.0.0-rc.27 on count).
 
 ```bash
 yarn --cwd packages/app add @checkstack/backstage-plugin
