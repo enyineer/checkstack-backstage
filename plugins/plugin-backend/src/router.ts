@@ -1,5 +1,6 @@
 import {
   ACTIONS_CALL_PATH,
+  ACTION_DELETE_PROCEDURES,
   ACTION_WRITE_PROCEDURES,
   acceptSuggestedLinkInputSchema,
   actionCallInputSchema,
@@ -11,6 +12,8 @@ import {
   restoreEntityLinkInputSchema,
   scopesAllowLinkManagement,
   scopesAllowScaffolderActions,
+  scopesAllowScaffolderDeletes,
+  type ActionProcedure,
 } from '@checkstack/backstage-plugin-common';
 import type {
   HttpAuthService,
@@ -21,6 +24,7 @@ import type { Request, Response } from 'express';
 
 import type { CheckstackConfig } from './config';
 import { redirectUriFor } from './dcr';
+import { resolveRegistration } from './registration';
 import { ActionCallError, ActionsProxy } from './actions-proxy';
 import { EmbedProxy } from './embed-proxy';
 import { EmbedDeniedError, EmbedUnauthorizedError } from './orpc-transport';
@@ -58,11 +62,6 @@ export interface RouterOptions {
   fetchImpl: typeof fetch;
   logger: LoggerService;
   httpAuth: HttpAuthService;
-  /** The registered (or static) client, resolved once at startup. */
-  registration?: {
-    method: 'dynamic_client_registration' | 'static';
-    clientId: string;
-  };
 }
 
 const POPUP_CLOSE_HTML = `<!doctype html><html><head><meta charset="utf-8"><title>Checkstack</title></head>
@@ -83,6 +82,30 @@ const POPUP_CLOSE_HTML = `<!doctype html><html><head><meta charset="utf-8"><titl
 </script>
 </body></html>`;
 
+/**
+ * Why the connection may not make this call, or `undefined` when it may. The
+ * cause can be a connection made before the option was on, a lower level chosen
+ * on the consent page, or the Checkstack administrator's limit, so the message
+ * built from this names all of them.
+ */
+function writeRefusal({
+  procedure,
+  scopes,
+}: {
+  procedure: ActionProcedure;
+  scopes: readonly string[];
+}): { action: string; level: string } | undefined {
+  if (ACTION_DELETE_PROCEDURES.includes(procedure)) {
+    return scopesAllowScaffolderDeletes({ scopes })
+      ? undefined
+      : { action: 'delete anything', level: 'Everything, also delete' };
+  }
+  if (!ACTION_WRITE_PROCEDURES.includes(procedure)) return undefined;
+  return scopesAllowScaffolderActions({ scopes })
+    ? undefined
+    : { action: 'change anything', level: 'Create and change' };
+}
+
 export function createRouter(options: RouterOptions): Router {
   const {
     config,
@@ -93,7 +116,6 @@ export function createRouter(options: RouterOptions): Router {
     fetchImpl,
     logger,
     httpAuth,
-    registration,
   } = options;
   const router = Router();
   // The proxy routes read a JSON body; Backstage's httpRouter does not parse
@@ -110,20 +132,14 @@ export function createRouter(options: RouterOptions): Router {
     return principal.type === 'user' ? principal.userEntityRef : undefined;
   };
 
-  const resolveClient = async (): Promise<StoredClient | undefined> => {
-    const stored = await tokenStore.getClient({ baseUrl: config.baseUrl });
-    if (stored) return stored;
-    if (config.clientId && config.clientSecret) {
-      const client: StoredClient = {
-        clientId: config.clientId,
-        clientSecret: config.clientSecret,
-        method: 'static',
-      };
-      await tokenStore.saveClient({ baseUrl: config.baseUrl, client });
-      return client;
-    }
-    return undefined;
-  };
+  const registeredClient = (): Promise<StoredClient | undefined> =>
+    resolveRegistration({ config, tokenStore, fetchImpl, redirectUri, logger });
+
+  // The client the tokens belong to. Reads never register: only the startup and
+  // a Connect do (a static client is just stored).
+  const resolveClient = async (): Promise<StoredClient | undefined> =>
+    (await tokenStore.getClient({ baseUrl: config.baseUrl })) ??
+    (config.clientId && config.clientSecret ? registeredClient() : undefined);
 
   const connectionStateOf = async (userEntityRef: string) => {
     const client = await resolveClient();
@@ -254,10 +270,11 @@ export function createRouter(options: RouterOptions): Router {
       userRef: userEntityRef,
       method: 'connect',
       notificationsEnabled: true,
-      // The link review's writes need the `catalog.system.manage` rule. The
-      // plugin requests the read-only level unless `checkstack.allowLinkManagement`
-      // is on, so this is false until the viewer (re)connects with it; the
-      // surfaces then hide the actions (a denied action is never shown).
+      // The link review's writes need the `catalog.system.manage` rule and a
+      // level that allows changes. The plugin requests the read-only level
+      // unless an option is on, so this is false until the viewer (re)connects
+      // with one; the surfaces then hide the actions (a denied action is never
+      // shown).
       canManage: scopesAllowLinkManagement({ scopes: tokens.scopes }),
       ...(config.allowScaffolderActions
         ? { canScaffold: scopesAllowScaffolderActions({ scopes: tokens.scopes }) }
@@ -276,11 +293,12 @@ export function createRouter(options: RouterOptions): Router {
       res.status(401).json({ error: 'user credentials required' });
       return;
     }
-    const client = await resolveClient();
+    // Registers again when the options now need more than the stored client has.
+    const client = await registeredClient();
     if (!client) {
       res.status(409).json({
         error:
-          'Checkstack client is not registered yet. Enable DCR or set checkstack.clientId and checkstack.clientSecret.',
+          'Backstage is not registered with Checkstack for the current options yet. Try again in a minute. If it stays like this, enable dynamic client registration in Checkstack or set checkstack.clientId and checkstack.clientSecret.',
       });
       return;
     }
@@ -394,12 +412,12 @@ export function createRouter(options: RouterOptions): Router {
       res.status(401).json({ error: 'user credentials required' });
       return;
     }
-    const { tokens } = await connectionStateOf(userEntityRef);
+    const { client, tokens } = await connectionStateOf(userEntityRef);
     res.json(
       await buildSetupCheck({
         config,
         fetchImpl,
-        registration,
+        client,
         connected: tokens !== undefined,
       }),
     );
@@ -520,17 +538,15 @@ export function createRouter(options: RouterOptions): Router {
     if (!tokens) {
       res.status(401).json({
         code: 'not-connected',
-        message: `${userEntityRef} has not connected a Checkstack account. Open the Checkstack page in Backstage (/checkstack), choose Connect Checkstack, then run the template again.`,
+        message: `${userEntityRef} is not connected to Checkstack. Open the Checkstack page in Backstage (/checkstack), choose Connect Checkstack, then run the template again. A connection also ends when Backstage registers with Checkstack again, so this can follow a change of its options.`,
       });
       return;
     }
-    if (
-      ACTION_WRITE_PROCEDURES.includes(procedure) &&
-      !scopesAllowScaffolderActions({ scopes: tokens.scopes })
-    ) {
+    const refusal = writeRefusal({ procedure, scopes: tokens.scopes });
+    if (refusal) {
       res.status(403).json({
         code: 'missing-scope',
-        message: `${userEntityRef} connected Checkstack before the scaffolder actions were enabled, so the connection is read-only. Reconnect Checkstack from /checkstack in Backstage, then run the template again.`,
+        message: `${userEntityRef}'s Checkstack connection may not ${refusal.action}. Reconnect Checkstack from /checkstack in Backstage, allow "${refusal.level}", then run the template again. If Checkstack does not offer that choice, its administrator does not allow apps to do this: ask them to raise "Most an AI tool may change" under Settings > Organization > AI tools first.`,
       });
       return;
     }

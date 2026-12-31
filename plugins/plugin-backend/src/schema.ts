@@ -60,6 +60,37 @@ export async function migrate({ knex }: { knex: Knex }): Promise<void> {
       table.bigInteger('locked_until').notNullable();
     });
   }
+  await addColumn({
+    knex,
+    table: CLIENT_TABLE,
+    column: 'registered_scopes',
+    add: table => {
+      table.text('registered_scopes').nullable();
+    },
+  });
+}
+
+/**
+ * Add a column a later version introduced. Several replicas may start at once,
+ * so losing the race to another one is fine as long as the column is there.
+ */
+async function addColumn({
+  knex,
+  table,
+  column,
+  add,
+}: {
+  knex: Knex;
+  table: string;
+  column: string;
+  add: (builder: Knex.CreateTableBuilder) => void;
+}): Promise<void> {
+  if (await knex.schema.hasColumn(table, column)) return;
+  try {
+    await knex.schema.alterTable(table, add);
+  } catch (error) {
+    if (!(await knex.schema.hasColumn(table, column))) throw error;
+  }
 }
 
 /** The composite token-store key of one user's connection. */

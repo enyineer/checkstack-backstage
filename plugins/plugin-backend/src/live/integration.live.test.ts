@@ -1,6 +1,7 @@
 import {
   CHECKSTACK_WIDGET_IDS,
   OPTIONAL_SECTION_WIDGET_IDS,
+  scopesAllowLinkManagement,
   SECTION_WIDGET_IDS,
   anomalySectionDataSchema,
   checkHistoryDataSchema,
@@ -171,9 +172,15 @@ describeLive('plugin against a live Checkstack', () => {
       expect(readOnly.scopes).not.toContain('checkstack:write');
     });
 
-    it('grants the link-management rule only when it was asked for', () => {
-      expect(manager.scopes).toContain('catalog.system.manage');
+    it('grants the link-management rule only when it was asked for, at the level that changes', () => {
+      expect(manager.scopes).toEqual(
+        expect.arrayContaining(['catalog.system.manage', 'checkstack:level:safe']),
+      );
+      expect(manager.scopes).not.toContain('checkstack:level:all');
       expect(manager.scopes).not.toContain('checkstack:write');
+      expect(manager.scopes).not.toContain('checkstack:write:safe');
+      expect(scopesAllowLinkManagement({ scopes: manager.scopes })).toBe(true);
+      expect(scopesAllowLinkManagement({ scopes: readOnly.scopes })).toBe(false);
     });
 
     it('reads the viewer profile as the viewer', async () => {

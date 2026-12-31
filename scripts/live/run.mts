@@ -2,7 +2,7 @@
  * Run the live contract suite against a Checkstack release candidate.
  *
  *   yarn test:live:docker                  # newest 1.x release or rc on ghcr.io
- *   CHECKSTACK_IMAGE_TAG=1.0.0-rc.25 yarn test:live:docker   # pin a tag
+ *   CHECKSTACK_IMAGE_TAG=1.0.0-rc.26 yarn test:live:docker   # pin a tag
  *   yarn test:live:docker --keep           # leave the stack running afterwards
  *
  * It resolves the image tag, starts Checkstack with Postgres through docker

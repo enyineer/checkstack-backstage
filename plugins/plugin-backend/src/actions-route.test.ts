@@ -6,6 +6,7 @@ import type { Server } from 'node:http';
 
 import {
   ACTIONS_CALL_PATH,
+  ACTION_DELETE_PROCEDURES,
   ACTION_PROCEDURES,
   ACTION_WRITE_PROCEDURES,
 } from '@checkstack/backstage-plugin-common';
@@ -44,12 +45,14 @@ const baseConfig: CheckstackConfig = {
 };
 
 const READ_ONLY = ['openid', 'checkstack:read', 'checkstack:write:none'];
-const WRITER = [
-  ...READ_ONLY,
+const RULES = [
   'catalog.system.manage',
   'catalog.environment.manage',
   'healthcheck.healthcheck.manage',
 ];
+/** An approval holds exactly one level next to the rules. */
+const WRITER = ['openid', 'checkstack:read', 'checkstack:level:safe', ...RULES];
+const DELETER = ['openid', 'checkstack:read', 'checkstack:level:all', ...RULES];
 
 interface Seen {
   url: string;
@@ -225,7 +228,9 @@ describe('POST /actions/call', () => {
     expect(write.status).toBe(403);
     expect(await write.json()).toMatchObject({
       code: 'missing-scope',
-      message: expect.stringContaining('Reconnect Checkstack'),
+      message: expect.stringMatching(
+        /may not change anything.*Reconnect Checkstack.*"Create and change".*administrator/,
+      ),
     });
     expect(seen).toHaveLength(1);
   });
@@ -289,8 +294,8 @@ describe('POST /actions/call', () => {
 
     it.each(EDIT_AND_DELETE)('%s is called as the runner with the runner\'s own token', async procedure => {
       await start({ config: baseConfig });
-      await saveTokens({ user: 'user:default/jane', scopes: WRITER });
-      await saveTokens({ user: 'user:default/omar', scopes: WRITER });
+      await saveTokens({ user: 'user:default/jane', scopes: DELETER });
+      await saveTokens({ user: 'user:default/omar', scopes: DELETER });
       const response = await call({
         body: { procedure, input: { id: 'x' } },
         principal: 'user:default/omar',
@@ -304,6 +309,29 @@ describe('POST /actions/call', () => {
           body: { json: { id: 'x' } },
         },
       ]);
+    });
+
+    it.each(ACTION_DELETE_PROCEDURES)('%s is refused on a connection that may not delete, saying how to allow it', async procedure => {
+      await start({ config: baseConfig });
+      await saveTokens({ user: 'user:default/jane', scopes: WRITER });
+      const response = await call({ body: { procedure, input: { id: 'x' } } });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        code: 'missing-scope',
+        message: expect.stringMatching(
+          /may not delete anything.*"Everything, also delete".*Most an AI tool may change/,
+        ),
+      });
+      expect(seen).toEqual([]);
+    });
+
+    it('lets a connection that may not delete make the other changes', async () => {
+      await start({ config: baseConfig });
+      await saveTokens({ user: 'user:default/jane', scopes: WRITER });
+      for (const procedure of ACTION_WRITE_PROCEDURES) {
+        if (ACTION_DELETE_PROCEDURES.includes(procedure)) continue;
+        expect((await call({ body: { procedure, input: {} } })).status).toBe(200);
+      }
     });
 
     it('lets a read-only connection use every read the delete dry run needs', async () => {

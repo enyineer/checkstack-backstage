@@ -191,9 +191,9 @@ describeLive('plugin contract against a live Checkstack', () => {
     });
 
     it('advertises every scope the plugin requests', () => {
-      // `catalog.system.manage` is an access-rule scope, advertised per rule by
-      // the DCR response rather than in `scopes_supported`; the live OAuth flow
-      // in the integration suite proves it is granted.
+      // Rule scopes (`catalog.system.manage`) and the level scopes that go with
+      // them (`checkstack:level:*`) are not in `scopes_supported`; the live OAuth
+      // flows of the other suites prove they are granted.
       for (const scope of BACKSTAGE_OAUTH_SCOPES) {
         expect(metadata.scopes_supported).toContain(scope);
       }

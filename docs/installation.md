@@ -9,7 +9,7 @@ Install the three packages that carry code (the shared types come as a dependenc
 
 ## Install the packages
 
-The plugin needs Checkstack 1.0 or later.
+The plugin needs Checkstack 1.0 or later (release candidates from 1.0.0-rc.26 on count).
 
 ```bash
 yarn --cwd packages/app add @checkstack/backstage-plugin
@@ -58,7 +58,7 @@ A default Backstage app configures no `backend.auth.keys`, so the plugin refuses
 
 ## Prepare Checkstack
 
-Checkstack needs its MCP OAuth server and **Allow dynamic client registration** turned on once (Settings > Organization > Sign-in > MCP server). The backend then registers itself on first start and reuses the client.
+Checkstack needs its MCP OAuth server and **Allow dynamic client registration** turned on once (Settings > Organization > AI tools). The backend then registers itself on first start and reuses the client.
 
 If you would rather not allow dynamic registration, register a client by hand on the Checkstack side and set `checkstack.clientId` and `checkstack.clientSecret` together (or neither). The scopes the connection asks for, the annotations and the rest of the Checkstack-side setup are in [Integrations > Backstage](/checkstack/developer-guide/integrations/backstage/).
 

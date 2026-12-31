@@ -7,7 +7,7 @@ sees nothing rather than an empty widget.
 
 ## Install
 
-The plugin needs Checkstack 1.0 or later (release candidates from 1.0.0-rc.25 on count).
+The plugin needs Checkstack 1.0 or later (release candidates from 1.0.0-rc.26 on count).
 
 ```bash
 yarn --cwd packages/app add @checkstack/backstage-plugin
@@ -77,7 +77,7 @@ real Checkstack and fails when Checkstack changes something the plugin depends o
 
 ```bash
 yarn test:live:docker                                   # newest Checkstack release candidate
-CHECKSTACK_IMAGE_TAG=1.0.0-rc.25 yarn test:live:docker  # a specific image tag
+CHECKSTACK_IMAGE_TAG=1.0.0-rc.26 yarn test:live:docker  # a specific image tag
 CHECKSTACK_LIVE_URL=http://localhost:3000 yarn test:live  # an instance you already run
 yarn sync:contract --repo ../checkstack                 # refresh the vendored widget schema
 ```

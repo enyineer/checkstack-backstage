@@ -1,7 +1,4 @@
-import {
-  backstageOauthScopes,
-  BACKSTAGE_OAUTH_REDIRECT_PATH,
-} from '@checkstack/backstage-plugin-common';
+import { BACKSTAGE_OAUTH_REDIRECT_PATH } from '@checkstack/backstage-plugin-common';
 
 import { registerClient } from '../dcr';
 import {
@@ -11,7 +8,8 @@ import {
   exchangeCode,
   type TokenResponse,
 } from '../oauth';
-import { consentScope } from './consent-scope';
+import { registrationScopes } from '../registration';
+import { consentScope, type ConsentLevel } from './consent-scope';
 
 /**
  * Drive the plugin's real OAuth code, headless, against a live Checkstack.
@@ -49,8 +47,12 @@ export async function registerBackstageClient({
         fetchImpl: fetch,
         baseUrl,
         redirectUri,
-        manageLinks,
-        scaffolderActions,
+        scopes: registrationScopes({
+          config: {
+            allowLinkManagement: manageLinks,
+            allowScaffolderActions: scaffolderActions,
+          },
+        }),
       });
       return { client: result.client, redirectUri };
     } catch (error) {
@@ -61,6 +63,47 @@ export async function registerBackstageClient({
   }
 }
 
+/**
+ * The browser steps of a Connect: open the authorization URL and click Allow.
+ * Returns the callback URL Checkstack sends the browser to.
+ */
+export async function approve({
+  baseUrl,
+  sessionCookie,
+  authorizationUrl,
+  level,
+}: {
+  baseUrl: string;
+  sessionCookie: string;
+  authorizationUrl: string;
+  level?: ConsentLevel;
+}): Promise<URL> {
+  const requestedScope = new URL(authorizationUrl).searchParams.get('scope') ?? '';
+  const authorize = await fetch(authorizationUrl, {
+    redirect: 'manual',
+    headers: { cookie: sessionCookie },
+  });
+  const consentRedirect = await redirectOf({ baseUrl, response: authorize });
+  // A repeat authorization of an already-approved client skips consent.
+  if (!consentRedirect.pathname.startsWith('/auth/oauth-consent')) return consentRedirect;
+
+  const consent = await fetch(`${baseUrl}/api/auth/oauth2/consent`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: {
+      cookie: sessionCookie,
+      'content-type': 'application/json',
+      origin: baseUrl,
+    },
+    body: JSON.stringify({
+      accept: true,
+      scope: consentScope({ requestedScope, level }),
+      oauth_query: consentRedirect.search.slice(1),
+    }),
+  });
+  return redirectOf({ baseUrl, response: consent });
+}
+
 /** Authorize as the signed-in admin and exchange the code, like Connect. */
 export async function connectViewer({
   baseUrl,
@@ -69,6 +112,7 @@ export async function connectViewer({
   redirectUri,
   manageLinks,
   scaffolderActions = false,
+  level,
 }: {
   baseUrl: string;
   sessionCookie: string;
@@ -76,6 +120,8 @@ export async function connectViewer({
   redirectUri: string;
   manageLinks: boolean;
   scaffolderActions?: boolean;
+  /** The level picked on the consent page; the preselected one when left out. */
+  level?: ConsentLevel;
 }): Promise<ConnectedViewer> {
   const { verifier, challenge } = createPkcePair();
   const state = createState();
@@ -88,37 +134,7 @@ export async function connectViewer({
     manageLinks,
     scaffolderActions,
   });
-  const requestedScope =
-    new URL(authorizationUrl).searchParams.get('scope') ??
-    backstageOauthScopes({ manageLinks, scaffolderActions }).join(' ');
-
-  const authorize = await fetch(authorizationUrl, {
-    redirect: 'manual',
-    headers: { cookie: sessionCookie },
-  });
-  const consentRedirect = await redirectOf({ baseUrl, response: authorize });
-
-  let callbackUrl: URL;
-  if (consentRedirect.pathname.startsWith('/auth/oauth-consent')) {
-    const consent = await fetch(`${baseUrl}/api/auth/oauth2/consent`, {
-      method: 'POST',
-      redirect: 'manual',
-      headers: {
-        cookie: sessionCookie,
-        'content-type': 'application/json',
-        origin: baseUrl,
-      },
-      body: JSON.stringify({
-        accept: true,
-        scope: consentScope({ requestedScope }),
-        oauth_query: consentRedirect.search.slice(1),
-      }),
-    });
-    callbackUrl = await redirectOf({ baseUrl, response: consent });
-  } else {
-    // A repeat authorization of an already-approved client skips consent.
-    callbackUrl = consentRedirect;
-  }
+  const callbackUrl = await approve({ baseUrl, sessionCookie, authorizationUrl, level });
 
   if (callbackUrl.searchParams.get('state') !== state) {
     throw new Error(`OAuth state mismatch in ${callbackUrl.toString()}`);

@@ -1,29 +1,43 @@
 /**
- * What Checkstack's consent page approves when a person clicks Allow without
- * changing anything, so the headless flow grants what a real person would.
+ * What Checkstack's consent page approves when a person clicks Allow, so the
+ * headless flow grants what a real person would.
  *
  * Mirrors `OAuthConsentPage` with `scopesAtWriteLevel` in Checkstack: the page
- * offers the write levels whose marker the app asked for and preselects the
- * weakest. It keeps only that level's marker, and at the read-only level it
- * drops every rule that changes things. The consent endpoint refuses an
- * approval that names rules to change things without a level that allows it.
+ * offers the write levels the app asked for and preselects the weakest. An
+ * approval keeps only the markers of the chosen level, and at the read-only
+ * level it drops every rule that changes things. The administrator's limit is
+ * the default, which allows every level.
  */
 
-/** The write-level markers, weakest first. */
-const LEVEL_SCOPES = [
-  'checkstack:write:none',
-  'checkstack:write:safe',
-  'checkstack:write',
-];
+/** The write levels, weakest first, with the scopes that name each. */
+const LEVELS = {
+  none: ['checkstack:write:none'],
+  safe: ['checkstack:write:safe', 'checkstack:level:safe'],
+  all: ['checkstack:write', 'checkstack:level:all'],
+};
+export type ConsentLevel = keyof typeof LEVELS;
 
-export function consentScope({ requestedScope }: { requestedScope: string }): string {
+export function consentScope({
+  requestedScope,
+  level,
+}: {
+  requestedScope: string;
+  /** The level picked on the page; the preselected one when left out. */
+  level?: ConsentLevel;
+}): string {
   const requested = requestedScope.split(' ').filter(Boolean);
-  const marker = LEVEL_SCOPES.find(scope => requested.includes(scope));
-  const readOnly = marker === undefined || marker === LEVEL_SCOPES[0];
+  const offered = (['none', 'safe', 'all'] as const).filter(option =>
+    LEVELS[option].some(scope => requested.includes(scope)),
+  );
+  if (level && !offered.includes(level)) {
+    throw new Error(`The consent page does not offer the level "${level}" for "${requestedScope}".`);
+  }
+  const chosen = level ?? offered[0] ?? 'none';
+  const markers = Object.values(LEVELS).flat();
   return requested
     .filter(scope => {
-      if (LEVEL_SCOPES.includes(scope)) return scope === marker;
-      return !readOnly || !(scope.endsWith('.operate') || scope.endsWith('.manage'));
+      if (markers.includes(scope)) return LEVELS[chosen].includes(scope);
+      return chosen !== 'none' || !(scope.endsWith('.operate') || scope.endsWith('.manage'));
     })
     .join(' ');
 }
