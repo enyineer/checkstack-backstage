@@ -11,6 +11,7 @@ import {
   exchangeCode,
   type TokenResponse,
 } from '../oauth';
+import { consentScope } from './consent-scope';
 
 /**
  * Drive the plugin's real OAuth code, headless, against a live Checkstack.
@@ -18,7 +19,7 @@ import {
  * The plugin's own functions build the DCR request, the authorization URL and
  * the token exchange; only the BROWSER steps (sign in, click Allow) are replaced
  * by the signed-in admin's session cookie and a POST to the consent endpoint the
- * Checkstack consent page itself calls.
+ * Checkstack consent page itself calls, with what that page would approve.
  */
 
 export interface ConnectedViewer {
@@ -109,7 +110,7 @@ export async function connectViewer({
       },
       body: JSON.stringify({
         accept: true,
-        scope: requestedScope,
+        scope: consentScope({ requestedScope }),
         oauth_query: consentRedirect.search.slice(1),
       }),
     });

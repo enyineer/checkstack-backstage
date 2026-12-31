@@ -31,7 +31,7 @@ import type { OverviewFilter } from './filter';
  *
  * - `needs-connect`: the viewer has not connected a Checkstack account;
  * - `unsupported`: Checkstack does not advertise the widget (a Checkstack older
- *   than 1.0.0-rc.12, or an admin switched it off in the Embeds settings);
+ *   than 1.0, or an admin switched it off in the Embeds settings);
  * - `hidden`: the viewer may read no system at all, so there is nothing to show;
  * - `error`: the call failed, with Retry;
  * - `ready`: the payload, parsed (`data`), or `undefined` when a newer

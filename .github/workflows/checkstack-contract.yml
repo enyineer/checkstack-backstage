@@ -9,7 +9,7 @@ name: Checkstack Contract
 # upserts one tracking issue; the next green run closes it.
 #
 # Run it by hand with a tag to check a specific build:
-#   gh workflow run checkstack-contract.yml -f image_tag=1.0.0-rc.12
+#   gh workflow run checkstack-contract.yml -f image_tag=1.0.0-rc.25
 
 on:
   schedule:

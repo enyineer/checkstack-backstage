@@ -1,5 +1,5 @@
 import type { OverviewSectionData, OverviewSectionName } from '@checkstack/backstage-plugin-common';
-import { OVERVIEW_MIN_CHECKSTACK_VERSION } from '@checkstack/backstage-plugin-common';
+import { MIN_CHECKSTACK_VERSION } from '@checkstack/backstage-plugin-common';
 import {
   Alert,
   Button,
@@ -101,7 +101,7 @@ export function OverviewSectionCard<S extends OverviewSectionName>({
       {state.kind === 'unsupported' ? (
         <div className={cards.stateBlock} data-testid="cs-unsupported">
           <Text className={cards.muted}>
-            This section needs Checkstack {OVERVIEW_MIN_CHECKSTACK_VERSION} or later.
+            This section needs Checkstack {MIN_CHECKSTACK_VERSION} or later.
           </Text>
           <span className={cards.sub}>
             Your Checkstack does not serve it yet, or an administrator switched it off in

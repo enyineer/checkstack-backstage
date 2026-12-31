@@ -187,6 +187,7 @@ export const entityEnvelopes: Record<string, WidgetDataEnvelope> = {
   'health.summary': {
     widgetId: 'health.summary',
     data: { summary: 'Degraded' },
+    dtoVersion: 1,
     freshAt: '2026-12-11T21:59:30.000Z',
     openUrl: 'https://checkstack.example.com/systems/payments-api',
     truncated: false,
@@ -200,6 +201,7 @@ export const entityEnvelopes: Record<string, WidgetDataEnvelope> = {
         { title: 'Error spike in payments logs', subtitle: 'Warning - Recovering - 3 h ago', tone: 'warning' },
       ],
     },
+    dtoVersion: 1,
     freshAt: '2026-12-11T21:59:30.000Z',
     openUrl: 'https://checkstack.example.com/systems/payments-api/problems',
     truncated: false,
@@ -208,6 +210,7 @@ export const entityEnvelopes: Record<string, WidgetDataEnvelope> = {
   'slo.availability': {
     widgetId: 'slo.availability',
     data: { availability: 0.9982, budgetLeft: 41, budgetTotal: 100 },
+    dtoVersion: 1,
     freshAt: '2026-12-11T21:59:30.000Z',
     openUrl: 'https://checkstack.example.com/systems/payments-api/slo',
     truncated: false,
@@ -217,6 +220,7 @@ export const entityEnvelopes: Record<string, WidgetDataEnvelope> = {
     data: {
       incidents: [{ title: 'Checkout slow for EU users', subtitle: 'Investigating - 25 min ago', tone: 'info' }],
     },
+    dtoVersion: 1,
     freshAt: '2026-12-11T21:59:30.000Z',
     openUrl: 'https://checkstack.example.com/incidents',
     truncated: false,
@@ -230,6 +234,7 @@ export const entityEnvelopes: Record<string, WidgetDataEnvelope> = {
         { name: 'TLS certificate', detail: 'expires in 61 days', tone: 'success' },
       ],
     },
+    dtoVersion: 1,
     freshAt: '2026-12-11T21:59:30.000Z',
     openUrl: 'https://checkstack.example.com/systems/payments-api/checks',
     truncated: true,
@@ -237,6 +242,7 @@ export const entityEnvelopes: Record<string, WidgetDataEnvelope> = {
   'maintenance.next': {
     widgetId: 'maintenance.next',
     data: { next: { at: '2026-12-11T22:00:00.000Z', title: 'DB failover test, 1 h' } },
+    dtoVersion: 1,
     freshAt: '2026-12-11T21:59:30.000Z',
     openUrl: 'https://checkstack.example.com/maintenance',
     truncated: false,
@@ -263,6 +269,7 @@ export const entityEnvelopes: Record<string, WidgetDataEnvelope> = {
       })),
       p95: '820 ms',
     },
+    dtoVersion: 1,
     freshAt: '2026-12-11T21:59:30.000Z',
     openUrl: 'https://checkstack.example.com/systems/payments-api/latency',
     truncated: false,
@@ -270,6 +277,7 @@ export const entityEnvelopes: Record<string, WidgetDataEnvelope> = {
   'charts.sparkline': {
     widgetId: 'charts.sparkline',
     data: { latency: [12, 18, 14, 22, 19, 31, 26, 24, 20, 17] },
+    dtoVersion: 1,
     freshAt: '2026-12-11T21:59:30.000Z',
     openUrl: 'https://checkstack.example.com/systems/payments-api/latency',
     truncated: false,
@@ -354,6 +362,7 @@ export const homeEnvelopes: Record<string, WidgetDataEnvelope> = {
         { title: 'search: scrape failing', subtitle: 'Warning - 1 d', tone: 'warning' },
       ],
     },
+    dtoVersion: 1,
     freshAt: '2026-12-11T21:59:30.000Z',
     openUrl: 'https://checkstack.example.com/problems',
     truncated: true,
@@ -368,6 +377,7 @@ export const homeEnvelopes: Record<string, WidgetDataEnvelope> = {
         { title: 'search', subtitle: 'Healthy', tone: 'success' },
       ],
     },
+    dtoVersion: 1,
     freshAt: '2026-12-11T21:59:30.000Z',
     openUrl: 'https://checkstack.example.com/systems',
     truncated: false,
@@ -380,6 +390,7 @@ export const homeEnvelopes: Record<string, WidgetDataEnvelope> = {
         { title: 'CDN cert rotation', subtitle: 'edge - Mon 06:00', tone: 'info' },
       ],
     },
+    dtoVersion: 1,
     freshAt: '2026-12-11T21:59:30.000Z',
     openUrl: 'https://checkstack.example.com/maintenance',
     truncated: false,
@@ -387,6 +398,7 @@ export const homeEnvelopes: Record<string, WidgetDataEnvelope> = {
   'home.slo': {
     widgetId: 'home.slo',
     data: { budgetLeft: 41, searchLeft: 88, budgetTotal: 100 },
+    dtoVersion: 1,
     freshAt: '2026-12-11T21:59:30.000Z',
     openUrl: 'https://checkstack.example.com/slo',
     truncated: false,
@@ -417,6 +429,7 @@ export const entityCardEnvelopes: Record<string, WidgetDataEnvelope> = {
   'card.status': {
     widgetId: 'card.status',
     data: {},
+    dtoVersion: 1,
     freshAt: '2026-12-11T21:59:30.000Z',
     openUrl: 'https://checkstack.example.com/systems/payments-api',
     truncated: false,

@@ -25,7 +25,7 @@ import {
   overviewApi,
   overviewDescriptors,
   quietOverviewData,
-  rc11Descriptors,
+  homeDescriptorsWithoutOverview,
   type OverviewApiOptions,
 } from './testApi';
 
@@ -73,10 +73,10 @@ describe.each(sections)('$name section: shared states', ({ Section, id, widget }
     expect(api.reads).toHaveLength(0);
   });
 
-  it('says it needs Checkstack 1.0.0-rc.12 when the widget is not advertised, not an error', async () => {
-    const { api } = renderSection({ Section, options: { served: rc11Descriptors } });
+  it('says it needs Checkstack 1.0 when the widget is not advertised, not an error', async () => {
+    const { api } = renderSection({ Section, options: { served: homeDescriptorsWithoutOverview } });
     const note = await screen.findByTestId('cs-unsupported');
-    expect(note).toHaveTextContent('needs Checkstack 1.0.0-rc.12 or later');
+    expect(note).toHaveTextContent('needs Checkstack 1.0 or later');
     expect(screen.getByTestId(testId)).toHaveAttribute('data-state', 'unsupported');
     expect(screen.queryByTestId('cs-error')).not.toBeInTheDocument();
     expect(api.reads).toHaveLength(0);
@@ -92,6 +92,7 @@ describe.each(sections)('$name section: shared states', ({ Section, id, widget }
     api.resolveWidgetData = async input => ({
       widgetId: input.widgetId,
       data: busyOverviewData[input.widgetId] ?? {},
+      dtoVersion: 1,
       freshAt: new Date(NOW).toISOString(),
       openUrl: '/systems',
       truncated: false,
@@ -157,7 +158,7 @@ describe.each(sections)('$name section: shared states', ({ Section, id, widget }
     expect(api.reads[0].environment).toBe('production');
   });
 
-  it('sends no filter field when none is set (an rc.12 request stays minimal)', async () => {
+  it('sends no filter field when none is set (the request stays minimal)', async () => {
     const { api } = renderSection({ Section });
     await screen.findByTestId('cs-overview-hint');
     expect(api.reads[0]).not.toHaveProperty('filter');

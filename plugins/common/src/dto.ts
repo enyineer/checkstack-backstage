@@ -33,7 +33,7 @@ export type WidgetAppliesTo = z.infer<typeof widgetAppliesToSchema>;
 /**
  * Whose data a widget serves. `viewer` (the default) is the viewer's own or the
  * entity's linked systems; `instance` is every system the viewer may read in
- * the whole Checkstack instance (Checkstack 1.0.0-rc.12 and later).
+ * the whole Checkstack instance.
  */
 export const WIDGET_SCOPES = ['viewer', 'instance'] as const;
 export const widgetScopeSchema = z.enum(WIDGET_SCOPES);
@@ -75,6 +75,8 @@ export type WidgetDescriptor = z.infer<typeof widgetDescriptorSchema>;
 export const widgetDataEnvelopeSchema = z.object({
   widgetId: z.string().min(1).max(WIDGET_DATA_LIMITS.maxIdLength),
   data: z.record(z.string(), z.unknown()),
+  /** The version of the widget's `data` shape. */
+  dtoVersion: z.number().int().min(1),
   freshAt: z.iso.datetime(),
   openUrl: widgetOpenUrlSchema,
   truncated: z.boolean(),

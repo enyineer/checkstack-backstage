@@ -56,6 +56,7 @@ describe('buildSetupCheck', () => {
     const result = await buildSetupCheck({ config, fetchImpl });
     const schemaItem = result.items.find(item => item.id === 'schema');
     expect(schemaItem?.status).toBe('warning');
+    expect(schemaItem?.detail).toContain('needs Checkstack 1.0 or later');
     // The pinned hash is still the one we compare against.
     expect(SCHEMA_HASH).not.toBe('');
   });

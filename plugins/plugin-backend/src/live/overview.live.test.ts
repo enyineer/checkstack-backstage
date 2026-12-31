@@ -22,21 +22,14 @@ import {
 } from './oauth-flow';
 
 /**
- * The instance overview against a live Checkstack: the seven instance-scope
- * widgets Checkstack 1.0.0-rc.12 added.
- *
- * The suite is GATED on the server advertising each widget, so it still passes
- * against an rc.11 image (which serves none of them, and which the overview
- * sections report as "needs Checkstack 1.0.0-rc.12 or later"). Set
- * `CHECKSTACK_LIVE_EXPECT_OVERVIEW=1` (the source-built run does) to make a
- * missing widget a failure instead of a skip.
+ * The instance overview against a live Checkstack: its seven instance-scope
+ * widgets.
  *
  * It proves the part that matters most: a viewer who holds only a team grant
  * sees only that team's systems in every section, never the rest of the
  * instance.
  */
 
-const EXPECT_OVERVIEW = process.env.CHECKSTACK_LIVE_EXPECT_OVERVIEW === '1';
 const VIEWER_REF = 'user:default/contract-overview-viewer';
 const SUFFIX = Math.random().toString(36).slice(2, 8);
 const GRANTED = `Overview granted ${SUFFIX}`;
@@ -102,26 +95,11 @@ describeLive('instance overview against a live Checkstack', () => {
     return { envelope, parsed: OVERVIEW_DATA_SCHEMAS[section].safeParse(envelope.data) };
   };
 
-  const advertised = (section: OverviewSectionName): boolean =>
-    served.some(descriptor => descriptor.id === OVERVIEW_WIDGET_IDS[section]);
-
-  /** Run `body` when the server serves the section, skip (pass) otherwise. */
-  const whenServed = async (
-    section: OverviewSectionName,
-    body: () => Promise<void>,
-  ): Promise<void> => {
-    if (advertised(section)) {
-      await body();
-      return;
-    }
-    if (EXPECT_OVERVIEW) {
-      throw new Error(`${OVERVIEW_WIDGET_IDS[section]} is not served, and the run expects it.`);
-    }
-  };
-
   beforeAll(async () => {
     await admin.ensureAdmin({ email: env.adminEmail, password: env.adminPassword });
     await admin.enableOAuth();
+    // Self-registration is off by default; the members below register themselves.
+    await admin.setRegistration({ allowRegistration: true });
 
     const system = async (name: string): Promise<string> =>
       (
@@ -245,14 +223,20 @@ describeLive('instance overview against a live Checkstack', () => {
     });
   }, 180_000);
 
-  it('serves the overview widgets as instance scope on the home surface, all or none', () => {
-    const present = Object.values(OVERVIEW_WIDGET_IDS).filter(id =>
-      served.some(descriptor => descriptor.id === id),
+  afterAll(async () => {
+    // Leave the instance as found. Without a session the set-up never got far
+    // enough to open registration, and its own error is the one to see.
+    if (admin.sessionCookie) await admin.setRegistration({ allowRegistration: false });
+  });
+
+  it('serves every overview widget as instance scope on the home surface', () => {
+    const overview = served.filter(descriptor =>
+      Object.values(OVERVIEW_WIDGET_IDS).some(id => id === descriptor.id),
     );
-    const all = Object.keys(OVERVIEW_WIDGET_IDS).length;
-    const allowed = EXPECT_OVERVIEW ? [all] : [0, all];
-    expect(allowed).toContain(present.length);
-    for (const descriptor of served.filter(candidate => present.includes(candidate.id as never))) {
+    expect(overview.map(descriptor => descriptor.id).sort()).toEqual(
+      Object.values(OVERVIEW_WIDGET_IDS).sort(),
+    );
+    for (const descriptor of overview) {
       expect(descriptor.surface).toBe('home');
       expect(descriptor.scope).toBe('instance');
     }
@@ -261,150 +245,125 @@ describeLive('instance overview against a live Checkstack', () => {
   it('serves a payload every section can parse, for an admin who sees the whole instance', async () => {
     const sectionNames = Object.keys(OVERVIEW_WIDGET_IDS) as OverviewSectionName[];
     const results = await Promise.all(
-      sectionNames.map(async section => {
-        let ok: boolean | undefined;
-        await whenServed(section, async () => {
-          ok = (await read({ viewer: adminViewer, section })).parsed.success;
-        });
-        return { section, ok };
-      }),
+      sectionNames.map(async section => ({
+        section,
+        ok: (await read({ viewer: adminViewer, section })).parsed.success,
+      })),
     );
-    // A section that is not served (rc.11) has no result; every served one parses.
-    expect(results.filter(result => result.ok === false)).toEqual([]);
-    await whenServed('incidents', async () => {
-      const { parsed } = await read({ viewer: adminViewer, section: 'incidents' });
-      const titles = incidentsOverviewDataSchema.parse(parsed.data).incidents.map(i => i.title);
-      expect(titles).toEqual(
-        expect.arrayContaining([`Incident on ${GRANTED}`, `Incident on ${OTHER}`]),
-      );
-    });
+    expect(results.filter(result => !result.ok)).toEqual([]);
+    const { parsed } = await read({ viewer: adminViewer, section: 'incidents' });
+    const titles = incidentsOverviewDataSchema.parse(parsed.data).incidents.map(i => i.title);
+    expect(titles).toEqual(
+      expect.arrayContaining([`Incident on ${GRANTED}`, `Incident on ${OTHER}`]),
+    );
   }, 60_000);
 
   it('shows a team-scoped viewer only the systems their team can read', async () => {
-    await whenServed('fleetHealth', async () => {
-      const { parsed } = await read({ viewer: teamViewer, section: 'fleetHealth' });
-      expect(fleetHealthDataSchema.parse(parsed.data).total).toBe(1);
-    });
-    await whenServed('systems', async () => {
-      const { parsed } = await read({ viewer: teamViewer, section: 'systems' });
-      const names = systemsOverviewDataSchema.parse(parsed.data).systems.map(s => s.name);
-      expect(names).toEqual([GRANTED]);
-    });
-    await whenServed('incidents', async () => {
-      const { parsed } = await read({ viewer: teamViewer, section: 'incidents' });
-      const incidents = incidentsOverviewDataSchema.parse(parsed.data).incidents;
-      expect(incidents.map(i => i.title)).toEqual([`Incident on ${GRANTED}`]);
-      expect(incidents.flatMap(i => i.systems)).not.toContain(OTHER);
-    });
-    await whenServed('slo', async () => {
-      const { parsed } = await read({ viewer: teamViewer, section: 'slo' });
-      const objectives = sloOverviewDataSchema.parse(parsed.data).objectives;
-      expect(objectives.map(o => o.system)).toEqual([GRANTED]);
-    });
-    await whenServed('problems', async () => {
-      const { parsed } = await read({ viewer: teamViewer, section: 'problems' });
-      expect(problemsOverviewDataSchema.safeParse(parsed.data).success).toBe(true);
-    });
-    await whenServed('anomalies', async () => {
-      // Checkstack's own anomaly feed needs the global anomaly rule (a team
-      // grant on a system does not open it), so the section is denied and renders
-      // nothing for this viewer, exactly as in Checkstack.
-      await expect(read({ viewer: teamViewer, section: 'anomalies' })).rejects.toBeInstanceOf(
-        EmbedDeniedError,
-      );
-    });
-    await whenServed('maintenance', async () => {
-      const { parsed } = await read({ viewer: teamViewer, section: 'maintenance' });
-      expect(maintenanceOverviewDataSchema.safeParse(parsed.data).success).toBe(true);
-    });
+    const readAsTeam = async (section: OverviewSectionName) =>
+      (await read({ viewer: teamViewer, section })).parsed.data;
+
+    expect(fleetHealthDataSchema.parse(await readAsTeam('fleetHealth')).total).toBe(1);
+
+    const { systems } = systemsOverviewDataSchema.parse(await readAsTeam('systems'));
+    expect(systems.map(s => s.name)).toEqual([GRANTED]);
+
+    const { incidents } = incidentsOverviewDataSchema.parse(await readAsTeam('incidents'));
+    expect(incidents.map(i => i.title)).toEqual([`Incident on ${GRANTED}`]);
+    expect(incidents.flatMap(i => i.systems)).not.toContain(OTHER);
+
+    const { objectives } = sloOverviewDataSchema.parse(await readAsTeam('slo'));
+    expect(objectives.map(o => o.system)).toEqual([GRANTED]);
+
+    expect(problemsOverviewDataSchema.safeParse(await readAsTeam('problems')).success).toBe(true);
+
+    // Checkstack's own anomaly feed needs the global anomaly rule (a team grant
+    // on a system does not open it), so the section is denied and renders
+    // nothing for this viewer, exactly as in Checkstack.
+    await expect(read({ viewer: teamViewer, section: 'anomalies' })).rejects.toBeInstanceOf(
+      EmbedDeniedError,
+    );
+
+    expect(maintenanceOverviewDataSchema.safeParse(await readAsTeam('maintenance')).success).toBe(
+      true,
+    );
   }, 60_000);
 
   it('narrows to a Checkstack group, and an unknown group matches nothing (empty, not denied)', async () => {
-    await whenServed('systems', async () => {
-      const inGroup = await read({ viewer: adminViewer, section: 'systems', filter: { groupId } });
-      expect(
-        systemsOverviewDataSchema.parse(inGroup.parsed.data).systems.map(s => s.name),
-      ).toEqual([GRANTED]);
-      const unknown = await read({
-        viewer: adminViewer,
-        section: 'systems',
-        filter: { groupId: 'no-such-group' },
-      });
-      const data = systemsOverviewDataSchema.parse(unknown.parsed.data);
-      expect(data.systems).toEqual([]);
-      expect(data.total).toBe(0);
+    const inGroup = await read({ viewer: adminViewer, section: 'systems', filter: { groupId } });
+    expect(
+      systemsOverviewDataSchema.parse(inGroup.parsed.data).systems.map(s => s.name),
+    ).toEqual([GRANTED]);
+    const unknown = await read({
+      viewer: adminViewer,
+      section: 'systems',
+      filter: { groupId: 'no-such-group' },
     });
+    const data = systemsOverviewDataSchema.parse(unknown.parsed.data);
+    expect(data.systems).toEqual([]);
+    expect(data.total).toBe(0);
   });
 
   it('reads one environment: only the systems attached to it', async () => {
-    await whenServed('systems', async () => {
-      const envelope = await embed.resolveWidgetData({
-        accessToken: adminViewer.tokens.accessToken,
-        input: {
-          widgetId: OVERVIEW_WIDGET_IDS.systems,
-          entityRef: VIEWER_REF,
-          environment: environmentName,
-        },
-      });
-      const names = systemsOverviewDataSchema.parse(envelope.data).systems.map(system => system.name);
-      expect(names).toEqual([GRANTED]);
+    const envelope = await embed.resolveWidgetData({
+      accessToken: adminViewer.tokens.accessToken,
+      input: {
+        widgetId: OVERVIEW_WIDGET_IDS.systems,
+        entityRef: VIEWER_REF,
+        environment: environmentName,
+      },
     });
+    const names = systemsOverviewDataSchema.parse(envelope.data).systems.map(system => system.name);
+    expect(names).toEqual([GRANTED]);
   });
 
   it('names the readable systems of a problem and never another team\'s', async () => {
-    await whenServed('problems', async () => {
-      const { parsed } = await read({ viewer: teamViewer, section: 'problems' });
-      const data = problemsOverviewDataSchema.parse(parsed.data);
-      expect(data.problems.flatMap(problem => problem.systems)).not.toContain(OTHER);
-    });
+    const { parsed } = await read({ viewer: teamViewer, section: 'problems' });
+    const data = problemsOverviewDataSchema.parse(parsed.data);
+    expect(data.problems.flatMap(problem => problem.systems)).not.toContain(OTHER);
   });
 
   it('accepts mineOnly and only ever narrows', async () => {
-    await whenServed('fleetHealth', async () => {
-      const all = fleetHealthDataSchema.parse(
-        (await read({ viewer: adminViewer, section: 'fleetHealth' })).parsed.data,
-      );
-      const mine = fleetHealthDataSchema.parse(
-        (await read({ viewer: adminViewer, section: 'fleetHealth', filter: { mineOnly: true } }))
-          .parsed.data,
-      );
-      expect(mine.total).toBeLessThanOrEqual(all.total);
-    });
+    const all = fleetHealthDataSchema.parse(
+      (await read({ viewer: adminViewer, section: 'fleetHealth' })).parsed.data,
+    );
+    const mine = fleetHealthDataSchema.parse(
+      (await read({ viewer: adminViewer, section: 'fleetHealth', filter: { mineOnly: true } }))
+        .parsed.data,
+    );
+    expect(mine.total).toBeLessThanOrEqual(all.total);
   });
 
   it('refuses a viewer who may read no system, instead of serving an empty overview', async () => {
-    await whenServed('fleetHealth', async () => {
-      const email = `nobody-${SUFFIX}@contract.test`;
-      const nobodyCookie = await signUp({ baseUrl: env.baseUrl, name: 'Nobody', email });
-      const users = await admin.call<Array<{ id: string; email: string }>>({
-        plugin: 'auth',
-        procedure: 'getUsers',
-      });
-      const userId = users.find(user => user.email === email)?.id ?? '';
-      const role = await admin.call<{ id: string }>({
-        plugin: 'auth',
-        procedure: 'createCustomRole',
-        input: {
-          name: `Overview no access ${SUFFIX}`,
-          basePreset: 'none',
-          extraRules: ['embed.widget.read'],
-        },
-      });
-      await admin.call({
-        plugin: 'auth',
-        procedure: 'updateUserRoles',
-        input: { userId, roles: [role.id] },
-      });
-      const viewer = await connectViewer({
-        baseUrl: env.baseUrl,
-        sessionCookie: nobodyCookie,
-        client: sharedClient.client,
-        redirectUri: sharedClient.redirectUri,
-        manageLinks: false,
-      });
-      await expect(read({ viewer, section: 'fleetHealth' })).rejects.toBeInstanceOf(
-        EmbedDeniedError,
-      );
+    const email = `nobody-${SUFFIX}@contract.test`;
+    const nobodyCookie = await signUp({ baseUrl: env.baseUrl, name: 'Nobody', email });
+    const users = await admin.call<Array<{ id: string; email: string }>>({
+      plugin: 'auth',
+      procedure: 'getUsers',
     });
+    const userId = users.find(user => user.email === email)?.id ?? '';
+    const role = await admin.call<{ id: string }>({
+      plugin: 'auth',
+      procedure: 'createCustomRole',
+      input: {
+        name: `Overview no access ${SUFFIX}`,
+        basePreset: 'none',
+        extraRules: ['embed.widget.read'],
+      },
+    });
+    await admin.call({
+      plugin: 'auth',
+      procedure: 'updateUserRoles',
+      input: { userId, roles: [role.id] },
+    });
+    const viewer = await connectViewer({
+      baseUrl: env.baseUrl,
+      sessionCookie: nobodyCookie,
+      client: sharedClient.client,
+      redirectUri: sharedClient.redirectUri,
+      manageLinks: false,
+    });
+    await expect(read({ viewer, section: 'fleetHealth' })).rejects.toBeInstanceOf(
+      EmbedDeniedError,
+    );
   }, 60_000);
 });

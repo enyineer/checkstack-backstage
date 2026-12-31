@@ -5,7 +5,7 @@ import { screen, waitFor } from '@testing-library/react';
 import { checkstackApiRef } from '../api/client';
 import { checkstackPlugin } from '../plugin';
 import { BUILT_IN_OVERVIEW_SECTION_NAMES } from './builtIn';
-import { overviewApi, rc11Descriptors } from './testApi';
+import { overviewApi, homeDescriptorsWithoutOverview } from './testApi';
 
 /**
  * The overview sections on the Backstage home page: one `home-page-widget`
@@ -55,12 +55,12 @@ describe.each(BUILT_IN_OVERVIEW_SECTION_NAMES)('home widget overview-%s', name =
     expect(api.reads).toHaveLength(1);
   });
 
-  it('says it needs rc.12 against an rc.11 Checkstack', async () => {
+  it('says which Checkstack it needs when no overview widget is served', async () => {
     renderInTestApp(widgetOf({ name }).component, {
-      apis: [[checkstackApiRef, overviewApi({ served: rc11Descriptors })]],
+      apis: [[checkstackApiRef, overviewApi({ served: homeDescriptorsWithoutOverview })]],
     });
     expect(await screen.findByTestId('cs-unsupported')).toHaveTextContent(
-      'needs Checkstack 1.0.0-rc.12 or later',
+      'needs Checkstack 1.0 or later',
     );
   });
 

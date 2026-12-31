@@ -45,6 +45,14 @@ checkstack:
   allowScaffolderActions: true
 ```
 
+> [!WARNING]
+> Known limitation: with Checkstack 1.0 this option does not work yet. The
+> connection asks for the read-only level (`checkstack:write:none`), and
+> Checkstack then grants none of the rules that change things. Every action
+> that changes something therefore fails with "This connection may only read."
+> or a similar refusal. Checkstack has no way yet to allow only these rules to
+> write, and the plugin does not ask for every write right instead.
+
 With it on, the Connect Checkstack consent also asks for exactly three
 Checkstack access rules, never the broad `checkstack:write` bundle:
 `catalog.system.manage`, `catalog.environment.manage` and
@@ -119,7 +127,7 @@ update, in `changed`) and always return `updated` / `deleted` / `detached` as
 ## What Checkstack removes with a system
 
 `checkstack:system:delete` calls `catalog.deleteSystem`. This is what that does
-on Checkstack 1.0.0-rc.11 (read from the handlers and proven by the live suite,
+on Checkstack 1.0 (read from the handlers and proven by the live suite,
 [`scaffolder-actions.live.test.ts`](https://github.com/enyineer/checkstack-backstage/blob/main/plugins/plugin-backend/src/live/scaffolder-actions.live.test.ts)):
 
 | Attached to the system | After the delete |

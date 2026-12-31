@@ -21,7 +21,7 @@ import type { OverviewFilter } from './filter';
  *
  * - `needs-connect`: the viewer has not connected a Checkstack account;
  * - `unsupported`: Checkstack serves none of the overview widgets (older than
- *   1.0.0-rc.12, or an administrator switched them off);
+ *   1.0, or an administrator switched them off);
  * - `no-access`: the viewer's Checkstack account may read no system at all;
  * - `error`: Checkstack could not be reached, with Retry;
  * - `ready`: render the sections.

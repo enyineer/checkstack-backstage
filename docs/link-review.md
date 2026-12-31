@@ -9,6 +9,14 @@ The link review view at `/checkstack/links` wires Link, Reject and Restore to th
 
 ## Turn on link management
 
+> [!WARNING]
+> Known limitation: with Checkstack 1.0 this option does not work yet. The
+> connection asks for the read-only level (`checkstack:write:none`), and
+> Checkstack then grants none of the rules that change things. Link, Reject
+> and Restore therefore stay hidden. Checkstack has no way yet to allow only
+> these rules to write, and the plugin does not ask for every write right
+> instead.
+
 ```yaml
 # app-config.yaml
 checkstack:

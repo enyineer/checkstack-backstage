@@ -1,6 +1,6 @@
 ---
 title: "Overview page"
-description: "The Checkstack overview shows the whole instance a viewer may see in seven composable sections; it needs Checkstack 1.0.0-rc.12 or later."
+description: "The Checkstack overview shows the whole instance a viewer may see in seven composable sections; it needs Checkstack 1.0 or later."
 sidebar:
   order: 3
 ---
@@ -21,11 +21,11 @@ says so in its footer ("Showing what your Checkstack account can access") and
 names the filter when one narrows it.
 
 > [!IMPORTANT]
-> The overview needs Checkstack **1.0.0-rc.12 or later**. An older Checkstack
-> does not serve the instance widgets, and the page then says "The overview needs
-> Checkstack 1.0.0-rc.12 or later" once (each section on its own says the same).
-> It is not shown as an error and not as an empty overview. The entity tab and
-> the six "my systems" home widgets keep working on rc.11.
+> The overview needs the instance widgets of Checkstack 1.0 or later. When your
+> Checkstack serves none of them (an older version, or an administrator switched
+> them off), the page says "The overview needs Checkstack 1.0 or later" once
+> (each section on its own says the same). It is not shown as an error and not as
+> an empty overview.
 
 ## What is installed
 
@@ -59,8 +59,8 @@ Every section card has these states, and never confuses one with another:
 - **loading**: a skeleton;
 - **connect**: a compact Connect Checkstack prompt (the page shows one for all
   sections, a section on the home page shows its own);
-- **needs rc.12**: Checkstack does not serve the widget (older than
-  1.0.0-rc.12, or an administrator switched it off in Checkstack's Embeds
+- **needs Checkstack 1.0**: Checkstack does not serve the widget (older than
+  1.0, or an administrator switched it off in Checkstack's Embeds
   settings);
 - **error**: the call failed, with Retry. A failure is never shown as empty;
 - **empty**: Checkstack answered and there is nothing: an all-clear for problems,
@@ -153,7 +153,7 @@ export const checkstackOverviewModule = createFrontendModule({
 ```
 
 A section of yours stays on the page when Checkstack cannot serve the overview;
-only the built-in ones are replaced by the "needs rc.12" note.
+only the built-in ones are replaced by the "needs Checkstack 1.0" note.
 
 ## Home page
 
@@ -195,8 +195,8 @@ import {
   OverviewPage,
 } from '@checkstack/backstage-plugin';
 
-// A page with your own selection of sections (the page owns connect, rc.12 and
-// no-access, once).
+// A page with your own selection of sections (the page owns connect, the version
+// note and no-access, once).
 <OverviewPage
   filter={{ mineOnly: true }}
   sections={[
@@ -211,7 +211,7 @@ import {
 
 | Export | What it is |
 | --- | --- |
-| `OverviewPage` | The page body: the shared connect, rc.12, no-access and unreachable states, then the sections you pass, ordered. |
+| `OverviewPage` | The page body: the shared connect, version, no-access and unreachable states, then the sections you pass, ordered. |
 | `OverviewFleetHealthSection`, `OverviewSystemsSection`, `OverviewProblemsSection`, `OverviewAnomaliesSection`, `OverviewIncidentsSection`, `OverviewMaintenanceSection`, `OverviewSloSection` | The sections. Props: `filter` (`{ groupId?, mineOnly? }`), `now` (a clock for tests), `bare` (no card frame); the systems section also takes `pageSize`. |
 | `OverviewSectionBlueprint`, `CHECKSTACK_OVERVIEW_PAGE_ID` | Make an extension that attaches to the page. |
 | `OverviewSectionCard` | The card chrome (header, states, footer hint) to build a section of your own on. |

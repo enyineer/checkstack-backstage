@@ -102,7 +102,7 @@ describeLive('plugin against a live Checkstack', () => {
       plugin: 'gitops',
       procedure: 'createProvider',
       input: {
-        type: 'backstage',
+        type: 'backstage.import',
         config: {
           target: catalog.url,
           displayName: 'Contract suite catalog',
@@ -289,10 +289,7 @@ describeLive('plugin against a live Checkstack', () => {
         );
       }, 60_000);
 
-      // rc.12 added three entity widgets. They are optional for the cards, so an
-      // rc.11 server passes; `CHECKSTACK_LIVE_EXPECT_OVERVIEW=1` (the source
-      // build) makes them required.
-      it('parses the rc.12 entity widgets when Checkstack serves them', async () => {
+      it('parses the optional entity widgets', async () => {
         const optional = {
           'healthcheck.checkHistory': checkHistoryDataSchema,
           'anomaly.activeSection': anomalySectionDataSchema,
@@ -302,11 +299,9 @@ describeLive('plugin against a live Checkstack', () => {
         const served = (
           await resolveSurface({ surface: 'entity-section', entityRef: ENTITY_REF })
         ).map(descriptor => descriptor.id);
-        const present = Object.entries(optional).filter(([widgetId]) => served.includes(widgetId));
-        const missing = Object.keys(optional).filter(widgetId => !served.includes(widgetId));
-        expect(process.env.CHECKSTACK_LIVE_EXPECT_OVERVIEW === '1' ? missing : []).toEqual([]);
+        expect(served).toEqual(expect.arrayContaining([...OPTIONAL_SECTION_WIDGET_IDS]));
         const results = await Promise.all(
-          present.map(async ([widgetId, schema]) => {
+          Object.entries(optional).map(async ([widgetId, schema]) => {
             const envelope = await embed.resolveWidgetData({
               accessToken: readOnly.tokens.accessToken,
               input: { widgetId, entityRef: ENTITY_REF, environment: 'production' },

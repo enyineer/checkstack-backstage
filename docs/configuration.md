@@ -26,8 +26,8 @@ checkstack:
 | `checkstack.tokenEncryptionSecret` | string | none | Encrypts the per-user Checkstack tokens at rest (AES-256-GCM). Required unless `backend.auth.keys[0].secret` is set, from which a plugin-scoped key is derived. |
 | `checkstack.clientId` | string | none | The pre-registered static OAuth client, used when Dynamic Client Registration is off. Set together with `clientSecret`, or neither. |
 | `checkstack.clientSecret` | string | none | The secret of the static client. Set together with `clientId`, or neither. |
-| `checkstack.allowLinkManagement` | boolean | `false` | Adds the `catalog.system.manage` rule to the connection so people who manage a system can Link, Reject and Restore in the [link review](/checkstack/developer-guide/integrations/backstage-plugin/link-review/). People reconnect once. |
-| `checkstack.allowScaffolderActions` | boolean | `false` | Lets the [scaffolder actions](/checkstack/developer-guide/integrations/backstage-plugin/scaffolder-actions/) call Checkstack as the person who started the template. Adds `catalog.system.manage`, `catalog.environment.manage` and `healthcheck.healthcheck.manage` to the connection. People reconnect once. |
+| `checkstack.allowLinkManagement` | boolean | `false` | Adds the `catalog.system.manage` rule to the connection so people who manage a system can Link, Reject and Restore in the [link review](/checkstack/developer-guide/integrations/backstage-plugin/link-review/). People reconnect once. Does not work with Checkstack 1.0 yet (see the linked page). |
+| `checkstack.allowScaffolderActions` | boolean | `false` | Lets the [scaffolder actions](/checkstack/developer-guide/integrations/backstage-plugin/scaffolder-actions/) call Checkstack as the person who started the template. Adds `catalog.system.manage`, `catalog.environment.manage` and `healthcheck.healthcheck.manage` to the connection. People reconnect once. Does not work with Checkstack 1.0 yet (see the linked page). |
 
 ## Entity card options
 

@@ -728,7 +728,9 @@ describeLive('scaffolder actions against a live Checkstack', () => {
     });
 
     afterAll(async () => {
-      // Leave the instance as found.
+      // Leave the instance as found. Nothing was made if the set-up failed, and
+      // its own error is the one to see.
+      if (!systemId) return;
       await runAction({ action: actions.del, input: { systemId, confirm: true } }).catch(() => undefined);
       if (peerSystemId) {
         await runAction({ action: actions.del, input: { systemId: peerSystemId, confirm: true } }).catch(() => undefined);

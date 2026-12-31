@@ -15,7 +15,7 @@ import { WidgetPart } from './WidgetPart';
 
 const [PROBLEMS_ID, ANOMALY_ID] = SECTION_WIDGET_IDS.problems;
 
-/** The anomalies, when this Checkstack serves them (rc.12 and later) and they parse. */
+/** The anomalies, when Checkstack serves them to this viewer and they parse. */
 const anomaliesOf = (widget: SectionWidgetState | undefined): AnomalySectionData | undefined =>
   widget?.kind === 'ready' ? anomalySectionDataSchema.safeParse(widget.envelope.data).data : undefined;
 
@@ -24,8 +24,8 @@ const anomaliesOf = (widget: SectionWidgetState | undefined): AnomalySectionData
  * an alert row, then the active anomalies on the linked systems.
  *
  * Reads the `problems.openSection` and `anomaly.activeSection` widgets AS the
- * viewer. A Checkstack older than 1.0.0-rc.12 serves no anomaly widget, and the
- * card then shows problems only, exactly as before.
+ * viewer. Without the anomaly widget (no access, or switched off) the card
+ * shows problems only.
  */
 export function EntityProblemsCard(props: EntityCardProps) {
   return (

@@ -27,6 +27,7 @@ const widget = (id: string): ResolvedWidget => ({
     envelope: {
       widgetId: id,
       data: {},
+      dtoVersion: 1,
       freshAt: '2026-12-11T22:00:00.000Z',
       openUrl: '/',
       truncated: false,

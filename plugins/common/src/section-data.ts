@@ -20,9 +20,9 @@ export const SECTION_WIDGET_IDS = {
 } as const;
 
 /**
- * Entity widgets that only Checkstack 1.0.0-rc.12 and later serves. A card reads
- * them as an addition: a Checkstack without one shows the card exactly as before,
- * with no error and no placeholder.
+ * Entity widgets a card reads as an addition: when Checkstack does not serve one
+ * to this viewer (no access, or switched off by an administrator), the card shows
+ * the rest, with no error and no placeholder.
  */
 export const OPTIONAL_SECTION_WIDGET_IDS: readonly string[] = [
   'healthcheck.checkHistory',

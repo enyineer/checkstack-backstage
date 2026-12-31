@@ -5,6 +5,7 @@ import type {
   SetupCheckResult,
 } from '@checkstack/backstage-plugin-common';
 import {
+  MIN_CHECKSTACK_VERSION,
   WIDGET_LAYOUT_SCHEMA_PATH,
   WIDGET_LAYOUT_SCHEMA_SHA256,
 } from '@checkstack/backstage-plugin-common';
@@ -97,7 +98,7 @@ export async function buildSetupCheck({
     status: schemaStatus({ schemaMatches, reachable }),
     detail: schemaMatches
       ? `The served schema matches the pinned hash (${WIDGET_LAYOUT_SCHEMA_SHA256.slice(0, 12)}...).`
-      : 'The served widget layout schema differs from the pinned one. Upgrade the plugin or Checkstack.',
+      : `The served widget layout schema differs from the pinned one. This plugin needs Checkstack ${MIN_CHECKSTACK_VERSION} or later: upgrade Checkstack or the plugin.`,
   });
 
   items.push({

@@ -13,8 +13,8 @@ import {
   NOW,
   appliedLink,
   quietData,
-  rc12BusyData,
-  rc12EntityDescriptors,
+  fullBusyData,
+  fullEntityDescriptors,
   scriptedApi,
   type ScriptedApiOptions,
 } from './testApi';
@@ -302,8 +302,8 @@ describe('the shared read', () => {
   });
 });
 
-describe('rc.12 entity widgets', () => {
-  const rc12 = { served: rc12EntityDescriptors, data: rc12BusyData };
+describe('optional entity widgets', () => {
+  const rc12 = { served: fullEntityDescriptors, data: fullBusyData };
 
   it('shows each check\'s recent runs as a strip on the health card', async () => {
     renderCard({ Card: EntityHealthCard, options: rc12 });
@@ -327,9 +327,9 @@ describe('rc.12 entity widgets', () => {
     renderCard({
       Card: EntityProblemsCard,
       options: {
-        served: rc12EntityDescriptors,
+        served: fullEntityDescriptors,
         data: {
-          ...rc12BusyData,
+          ...fullBusyData,
           'problems.openSection': { open: 0, problems: [] },
           'anomaly.activeSection': { active: 0, anomalies: [] },
         },
@@ -356,10 +356,10 @@ describe('rc.12 entity widgets', () => {
     expect(screen.queryByTestId('cs-error')).not.toBeInTheDocument();
   });
 
-  it('keeps the card when an rc.12 widget fails to parse, without an error', async () => {
+  it('keeps the card when an optional widget fails to parse, without an error', async () => {
     renderCard({
       Card: EntitySloCard,
-      options: { served: rc12EntityDescriptors, data: { ...rc12BusyData, 'slo.burn': { objectives: 'nope' } } },
+      options: { served: fullEntityDescriptors, data: { ...fullBusyData, 'slo.burn': { objectives: 'nope' } } },
     });
     await screen.findByTestId('cs-slo-remaining');
     expect(screen.queryByTestId('cs-slo-burn')).not.toBeInTheDocument();

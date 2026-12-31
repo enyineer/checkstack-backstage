@@ -26,8 +26,8 @@ import { EntitySloCard } from '../plugins/plugin/src/entity/SloCard';
 import {
   NOW as CARD_NOW,
   quietData,
-  rc12BusyData,
-  rc12EntityDescriptors,
+  fullBusyData,
+  fullEntityDescriptors,
   scriptedApi,
   type ScriptedApiOptions,
 } from '../plugins/plugin/src/entity/testApi';
@@ -43,7 +43,7 @@ import {
   NOW as OVERVIEW_NOW,
   overviewApi,
   quietOverviewData,
-  rc11Descriptors,
+  homeDescriptorsWithoutOverview,
   type OverviewApiOptions,
 } from '../plugins/plugin/src/overview/testApi';
 import { WidgetRenderer } from '../plugins/plugin/src/renderer/WidgetRenderer';
@@ -413,7 +413,7 @@ function Gallery() {
         </Shot>
 
         <Shot name="entity-cards-rc12">
-          <CardsApi options={{ served: rc12EntityDescriptors, data: rc12BusyData }}>
+          <CardsApi options={{ served: fullEntityDescriptors, data: fullBusyData }}>
             <CardRow />
           </CardsApi>
         </Shot>
@@ -488,7 +488,7 @@ function Gallery() {
         </Shot>
 
         <Shot name="overview-page-rc11">
-          <OverviewApiProvider options={{ served: rc11Descriptors }}>
+          <OverviewApiProvider options={{ served: homeDescriptorsWithoutOverview }}>
             <OverviewPage sections={overviewSections()} />
           </OverviewApiProvider>
         </Shot>
@@ -528,7 +528,7 @@ function Gallery() {
         </Shot>
 
         <Shot name="overview-section-unsupported">
-          <OverviewStates options={{ served: rc11Descriptors }} />
+          <OverviewStates options={{ served: homeDescriptorsWithoutOverview }} />
         </Shot>
 
         <Shot name="overview-section-needs-connect">

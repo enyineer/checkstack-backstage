@@ -257,7 +257,7 @@ export {
 } from './section-data';
 export {
   OVERVIEW_DATA_SCHEMAS,
-  OVERVIEW_MIN_CHECKSTACK_VERSION,
+  MIN_CHECKSTACK_VERSION,
   OVERVIEW_WIDGET_IDS,
   SYSTEM_STATUS_KINDS,
   anomaliesOverviewDataSchema,
