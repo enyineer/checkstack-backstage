@@ -48,10 +48,11 @@ not once per card.
 
 > [!NOTE]
 > The recent runs per check (`healthcheck.checkHistory`), the anomalies
-> (`anomaly.activeSection`) and the budget burn (`slo.burn`) come from
-> Checkstack 1.0.0-rc.12. On an older Checkstack a card shows exactly what it
-> showed before, with no error and no placeholder. What Checkstack serves bounds
-> what a card can show: the burn rate and trend are Checkstack's own numbers.
+> (`anomaly.activeSection`) and the budget burn (`slo.burn`) are additions. When
+> Checkstack does not serve one to this viewer (no access, or an administrator
+> switched it off), the card shows the rest, with no error and no placeholder.
+> What Checkstack serves bounds what a card can show: the burn rate and trend are
+> Checkstack's own numbers.
 
 ## Zero config
 

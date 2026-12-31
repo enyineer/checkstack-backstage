@@ -6,11 +6,11 @@ import { widgetToneSchema } from './tokens';
  * The instance-wide overview: which Checkstack widgets back each overview
  * section and the payload each one serves.
  *
- * These are the instance-scope widgets Checkstack 1.0.0-rc.12 added (surface
- * `home`, scope `instance`): unlike the "my systems" home widgets they cover
- * every system the viewer may read in the whole instance. A Checkstack older
- * than {@link OVERVIEW_MIN_CHECKSTACK_VERSION} does not advertise them, which
- * the overview sections report as "needs Checkstack 1.0.0-rc.12 or later".
+ * These are Checkstack's instance-scope widgets (surface `home`, scope
+ * `instance`): unlike the "my systems" home widgets they cover every system the
+ * viewer may read in the whole instance. A Checkstack that does not advertise
+ * them (older than {@link MIN_CHECKSTACK_VERSION}, or an administrator switched
+ * them off) is reported by the overview sections as such.
  *
  * A payload that does not match its schema is not an error for the viewer: the
  * section falls back to the widget's own generic layout, so a newer Checkstack
@@ -18,8 +18,8 @@ import { widgetToneSchema } from './tokens';
  * payload with these schemas.
  */
 
-/** The first Checkstack release that serves the overview widgets. */
-export const OVERVIEW_MIN_CHECKSTACK_VERSION = '1.0.0-rc.12';
+/** The oldest Checkstack this plugin supports (its release candidates from 1.0.0-rc.27 on count). */
+export const MIN_CHECKSTACK_VERSION = '1.0';
 
 /** The widget id behind each overview section (`<plugin>.<widget>`). */
 export const OVERVIEW_WIDGET_IDS = {

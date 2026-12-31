@@ -42,6 +42,8 @@ export const entityLinkClaimSchema = z.object({
   sourceUrl: z.string().max(2000).optional(),
   ignored: z.boolean(),
   ignoredBy: z.string().min(1).max(256).optional(),
+  /** The name of the person behind `ignoredBy`, when the account still exists. */
+  ignoredByName: z.string().max(256).optional(),
   ignoredAt: z.iso.datetime().optional(),
 });
 export type EntityLinkClaim = z.infer<typeof entityLinkClaimSchema>;

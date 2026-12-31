@@ -9,7 +9,7 @@ import { checkstackApiRef } from '../api/client';
 import { checkstackCardOrderDataRef } from '../dataRefs';
 import { checkstackPlugin } from '../plugin';
 import { OverviewSectionBlueprint } from './blueprint';
-import { overviewApi, rc11Descriptors } from './testApi';
+import { overviewApi, homeDescriptorsWithoutOverview } from './testApi';
 
 /**
  * The overview extension model: the default page composes the sections attached
@@ -176,10 +176,10 @@ describe('the page states', () => {
     expect(api.reads).toHaveLength(0);
   });
 
-  it('shows one "needs rc.12" note, not seven, against an rc.11 Checkstack', async () => {
-    const { api } = render({ api: overviewApi({ served: rc11Descriptors }) });
+  it('shows one "needs Checkstack 1.0" note, not seven, when no overview widget is served', async () => {
+    const { api } = render({ api: overviewApi({ served: homeDescriptorsWithoutOverview }) });
     const note = await screen.findByTestId('cs-overview-unsupported');
-    expect(note).toHaveTextContent('needs Checkstack 1.0.0-rc.12 or later');
+    expect(note).toHaveTextContent('needs Checkstack 1.0 or later');
     expect(screen.queryByTestId('cs-error')).not.toBeInTheDocument();
     expect(screen.queryByTestId('cs-unsupported')).not.toBeInTheDocument();
     expect(api.reads).toHaveLength(0);
@@ -281,7 +281,7 @@ describe('adding your own section (the docs example)', () => {
   });
 
   it('still renders next to a Checkstack that cannot serve the overview', async () => {
-    render({ modules: [module], api: overviewApi({ served: rc11Descriptors }) });
+    render({ modules: [module], api: overviewApi({ served: homeDescriptorsWithoutOverview }) });
     await screen.findByTestId('cs-overview-unsupported');
     expect(await screen.findByTestId('status-note')).toBeInTheDocument();
     expect(screen.queryByTestId('cs-overview-problems')).not.toBeInTheDocument();

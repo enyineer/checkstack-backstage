@@ -57,6 +57,7 @@ describe('EmbedProxy', () => {
           json: {
             widgetId: 'healthcheck.fleetHealth',
             data: { total: 1 },
+            dtoVersion: 1,
             freshAt: '2026-12-17T12:00:00.000Z',
             openUrl: '/systems',
             truncated: false,
@@ -109,6 +110,25 @@ describe('EmbedProxy', () => {
       input: { surface: 'home', entityRef: 'user:default/alex', environment: 'production' },
     });
     expect(widget.scope).toBe('instance');
+  });
+
+  it('keeps the version of the widget payload shape, and requires it', async () => {
+    const envelope = {
+      widgetId: 'w',
+      data: {},
+      freshAt: '2026-12-17T12:00:00.000Z',
+      openUrl: '/systems',
+      truncated: false,
+    };
+    const resolve = (json: unknown) =>
+      proxy({
+        fetchImpl: (async () => jsonResponse({ status: 200, body: { json } })) as typeof fetch,
+      }).resolveWidgetData({
+        accessToken: 't',
+        input: { widgetId: 'w', entityRef: 'component:default/x', environment: 'production' },
+      });
+    expect((await resolve({ ...envelope, dtoVersion: 2 })).dtoVersion).toBe(2);
+    await expect(resolve(envelope)).rejects.toThrow('dtoVersion');
   });
 
   it('maps 401 to an unauthorized error', async () => {

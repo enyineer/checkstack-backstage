@@ -75,6 +75,17 @@ export const ACTION_WRITE_PROCEDURES: readonly (typeof ACTION_PROCEDURES)[number
   'healthcheck.updateConfiguration',
 ];
 
+/**
+ * The writes Checkstack classifies as destructive: they need a connection that
+ * may delete, not only create and change.
+ */
+export const ACTION_DELETE_PROCEDURES: readonly (typeof ACTION_PROCEDURES)[number][] = [
+  'catalog.deleteSystem',
+  'catalog.removeSystemLink',
+  'healthcheck.deleteConfiguration',
+  'healthcheck.disassociateSystem',
+];
+
 export const actionProcedureSchema = z.enum(ACTION_PROCEDURES);
 export type ActionProcedure = z.infer<typeof actionProcedureSchema>;
 

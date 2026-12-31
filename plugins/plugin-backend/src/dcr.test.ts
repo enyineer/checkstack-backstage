@@ -18,6 +18,7 @@ describe('registerClient', () => {
       fetchImpl,
       baseUrl: 'https://checkstack.example.com',
       redirectUri: 'https://backstage.example.com/api/checkstack/oauth/callback',
+      scopes: ['openid', 'checkstack:read'],
     });
 
     expect(result.created).toBe(true);
@@ -25,6 +26,7 @@ describe('registerClient', () => {
       clientId: 'cid',
       clientSecret: 'csecret',
       method: 'dynamic_client_registration',
+      registeredScopes: ['openid', 'checkstack:read'],
     });
     expect(calls[0].url).toBe('https://checkstack.example.com/api/auth/oauth2/register');
     const body = JSON.parse(String(calls[0].init?.body)) as Record<string, unknown>;
@@ -32,7 +34,7 @@ describe('registerClient', () => {
     expect(body.redirect_uris).toEqual([
       'https://backstage.example.com/api/checkstack/oauth/callback',
     ]);
-    expect(String(body.scope)).toContain('checkstack:read');
+    expect(body.scope).toBe('openid checkstack:read');
   });
 
   it('uses the static client when configured, without a network call', async () => {
@@ -41,6 +43,7 @@ describe('registerClient', () => {
       fetchImpl,
       baseUrl: 'https://checkstack.example.com',
       redirectUri: 'https://backstage.example.com/api/checkstack/oauth/callback',
+      scopes: ['openid'],
       staticClient: { clientId: 'static-id', clientSecret: 'static-secret' },
     });
     expect(result.created).toBe(false);
@@ -57,6 +60,7 @@ describe('registerClient', () => {
         fetchImpl,
         baseUrl: 'https://checkstack.example.com',
         redirectUri: 'https://backstage.example.com/api/checkstack/oauth/callback',
+        scopes: ['openid'],
       }),
     ).rejects.toThrow(/Dynamic Client Registration failed/);
   });

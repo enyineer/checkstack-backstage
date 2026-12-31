@@ -2,7 +2,6 @@ import {
   BACKSTAGE_OAUTH_CLIENT_NAME,
   BACKSTAGE_OAUTH_CLIENT_TYPE,
   BACKSTAGE_OAUTH_DCR_REGISTRATION_PATH,
-  backstageOauthScopes,
   BACKSTAGE_OAUTH_TOKEN_ENDPOINT_AUTH_METHOD,
 } from '@checkstack/backstage-plugin-common';
 import { z } from 'zod';
@@ -37,10 +36,8 @@ export interface RegisterClientOptions {
   redirectUri: string;
   /** The pre-registered static client, when configured. */
   staticClient?: { clientId: string; clientSecret: string };
-  /** Also declare the link-management rule (see `checkstack.allowLinkManagement`). */
-  manageLinks?: boolean;
-  /** Also declare the scaffolder action rules (see `checkstack.allowScaffolderActions`). */
-  scaffolderActions?: boolean;
+  /** The scopes to register a self-registered client with. */
+  scopes: readonly string[];
 }
 
 /** Register (or fall back to) the Backstage client at Checkstack. */
@@ -49,8 +46,7 @@ export async function registerClient({
   baseUrl,
   redirectUri,
   staticClient,
-  manageLinks = false,
-  scaffolderActions = false,
+  scopes,
 }: RegisterClientOptions): Promise<RegisterClientResult> {
   if (staticClient) {
     return {
@@ -73,7 +69,7 @@ export async function registerClient({
       token_endpoint_auth_method: BACKSTAGE_OAUTH_TOKEN_ENDPOINT_AUTH_METHOD,
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
-      scope: backstageOauthScopes({ manageLinks, scaffolderActions }).join(' '),
+      scope: scopes.join(' '),
     }),
   });
 
@@ -90,6 +86,7 @@ export async function registerClient({
       clientId: parsed.client_id,
       clientSecret: parsed.client_secret,
       method: 'dynamic_client_registration',
+      registeredScopes: [...scopes],
     },
   };
 }

@@ -44,10 +44,9 @@ export const BACKSTAGE_OAUTH_PKCE_METHOD = 'S256';
 export const BACKSTAGE_OAUTH_REDIRECT_PATH = '/api/checkstack/oauth/callback';
 
 /**
- * The scopes the Backstage backend requests: identity, offline access, the read
- * bundle, and the explicit read-only write level. Viewer reads never get a write
- * scope; the write level is the platform's `none` scope, reused so the scope
- * grammar stays `checkstack:*`.
+ * The read-only scopes: identity, offline access, the read bundle, and the
+ * explicit read-only write level. This is what the connection asks for while no
+ * option that changes things is on.
  */
 export const BACKSTAGE_OAUTH_SCOPES = [
   'openid',
@@ -55,6 +54,15 @@ export const BACKSTAGE_OAUTH_SCOPES = [
   'checkstack:read',
   'checkstack:write:none',
 ] as const;
+
+/**
+ * The write levels for an app that names the rules it needs. They say how much
+ * the connection may change and stand for no rule, unlike `checkstack:write` and
+ * `checkstack:write:safe`, which stand for every rule. `safe` may create and
+ * update, `all` may also delete. An approval holds exactly one of them.
+ */
+export const BACKSTAGE_OAUTH_CHANGE_LEVEL_SCOPE = 'checkstack:level:safe';
+export const BACKSTAGE_OAUTH_DELETE_LEVEL_SCOPE = 'checkstack:level:all';
 
 /**
  * The ONE access rule the link review's Link / Reject / Restore actions need
@@ -84,7 +92,9 @@ export const BACKSTAGE_OAUTH_SCAFFOLDER_SCOPES = [
 /**
  * The scopes the connection requests. Read-only unless `manageLinks` (the link
  * review's rule) or `scaffolderActions` (the rules the scaffolder actions need)
- * is on, in which case exactly those rules are added.
+ * is on. Then exactly those rules are added, and the read-only level gives way
+ * to the level that allows changes. The scaffolder actions also offer the level
+ * that allows deleting, so the person may choose it.
  */
 export function backstageOauthScopes({
   manageLinks,
@@ -93,35 +103,47 @@ export function backstageOauthScopes({
   manageLinks: boolean;
   scaffolderActions?: boolean;
 }): string[] {
-  const scopes: string[] = [...BACKSTAGE_OAUTH_SCOPES];
-  if (manageLinks) scopes.push(BACKSTAGE_OAUTH_LINK_MANAGE_SCOPE);
-  if (scaffolderActions) {
-    for (const scope of BACKSTAGE_OAUTH_SCAFFOLDER_SCOPES) {
-      if (!scopes.includes(scope)) scopes.push(scope);
-    }
-  }
-  return scopes;
+  if (!manageLinks && !scaffolderActions) return [...BACKSTAGE_OAUTH_SCOPES];
+  const rules: string[] = [];
+  if (manageLinks) rules.push(BACKSTAGE_OAUTH_LINK_MANAGE_SCOPE);
+  if (scaffolderActions) rules.push(...BACKSTAGE_OAUTH_SCAFFOLDER_SCOPES);
+  return [
+    ...BACKSTAGE_OAUTH_SCOPES.filter(scope => scope !== 'checkstack:write:none'),
+    BACKSTAGE_OAUTH_CHANGE_LEVEL_SCOPE,
+    ...(scaffolderActions ? [BACKSTAGE_OAUTH_DELETE_LEVEL_SCOPE] : []),
+    ...new Set(rules),
+  ];
 }
 
+/** Whether granted scopes hold a level that allows deleting. */
+const allowsDeleting = (scopes: readonly string[]): boolean =>
+  scopes.includes(BACKSTAGE_OAUTH_DELETE_LEVEL_SCOPE) ||
+  scopes.includes('checkstack:write');
+
+/** Whether granted scopes hold a level that allows changes. */
+const allowsChanging = (scopes: readonly string[]): boolean =>
+  allowsDeleting(scopes) ||
+  scopes.includes(BACKSTAGE_OAUTH_CHANGE_LEVEL_SCOPE) ||
+  scopes.includes('checkstack:write:safe');
+
 /**
- * Whether granted scopes let the viewer run the scaffolder actions: every rule
- * of {@link BACKSTAGE_OAUTH_SCAFFOLDER_SCOPES}, or the full `checkstack:write`
- * bundle an operator may have granted.
+ * Whether granted scopes hold every rule of `rules`, named or through one of the
+ * broad write bundles an operator may have granted.
  */
-export function scopesAllowScaffolderActions({
+const holdsRules = ({
   scopes,
+  rules,
 }: {
   scopes: readonly string[];
-}): boolean {
-  return (
-    scopes.includes('checkstack:write') ||
-    BACKSTAGE_OAUTH_SCAFFOLDER_SCOPES.every(scope => scopes.includes(scope))
-  );
-}
+  rules: readonly string[];
+}): boolean =>
+  scopes.includes('checkstack:write') ||
+  scopes.includes('checkstack:write:safe') ||
+  rules.every(rule => scopes.includes(rule));
 
 /**
- * Whether granted scopes let the viewer manage links: the dedicated rule, or the
- * full `checkstack:write` bundle an operator may have granted.
+ * Whether granted scopes let the viewer manage links: the rule AND a level that
+ * allows changes. A rule without such a level changes nothing in Checkstack.
  */
 export function scopesAllowLinkManagement({
   scopes,
@@ -129,9 +151,34 @@ export function scopesAllowLinkManagement({
   scopes: readonly string[];
 }): boolean {
   return (
-    scopes.includes(BACKSTAGE_OAUTH_LINK_MANAGE_SCOPE) ||
-    scopes.includes('checkstack:write')
+    allowsChanging(scopes) &&
+    holdsRules({ scopes, rules: [BACKSTAGE_OAUTH_LINK_MANAGE_SCOPE] })
   );
+}
+
+/**
+ * Whether granted scopes let the viewer run the scaffolder actions that create
+ * and update: every rule of {@link BACKSTAGE_OAUTH_SCAFFOLDER_SCOPES} AND a
+ * level that allows changes.
+ */
+export function scopesAllowScaffolderActions({
+  scopes,
+}: {
+  scopes: readonly string[];
+}): boolean {
+  return (
+    allowsChanging(scopes) &&
+    holdsRules({ scopes, rules: BACKSTAGE_OAUTH_SCAFFOLDER_SCOPES })
+  );
+}
+
+/** Whether granted scopes also let the scaffolder actions delete and remove. */
+export function scopesAllowScaffolderDeletes({
+  scopes,
+}: {
+  scopes: readonly string[];
+}): boolean {
+  return allowsDeleting(scopes) && scopesAllowScaffolderActions({ scopes });
 }
 
 /**

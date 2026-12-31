@@ -56,7 +56,7 @@ export const descriptors: WidgetDescriptor[] = [
   descriptor({ id: 'slo.budget', title: 'SLO budget' }),
 ];
 
-/** The data Checkstack rc.11 serves for a system with something in every section. */
+/** The data for a system with something in every section, without the optional widgets. */
 export const busyData: Record<string, Record<string, unknown>> = {
   'healthcheck.healthSection': {
     items: [{ badge: 'Degraded', title: '1 of 2 checks passing', tone: 'warning' }],
@@ -168,6 +168,7 @@ export function scriptedApi(options: ScriptedApiOptions = {}): CheckstackApi & {
       return {
         widgetId,
         data: data[widgetId] ?? {},
+        dtoVersion: 1,
         freshAt: new Date(NOW).toISOString(),
         openUrl: `/systems/${SYSTEM_ID}`,
         truncated: false,
@@ -183,8 +184,8 @@ export function scriptedApi(options: ScriptedApiOptions = {}): CheckstackApi & {
   };
 }
 
-/** The entity widgets Checkstack 1.0.0-rc.12 added, served next to the rc.11 six. */
-export const rc12EntityDescriptors: WidgetDescriptor[] = [
+/** The six entity widgets the cards need, plus the three optional ones. */
+export const fullEntityDescriptors: WidgetDescriptor[] = [
   ...descriptors,
   descriptor({ id: 'healthcheck.checkHistory', title: 'Check history' }),
   descriptor({ id: 'anomaly.activeSection', title: 'Anomalies' }),
@@ -196,8 +197,8 @@ const run = (result: string, minutesAgo: number) => ({
   at: new Date(NOW - minutesAgo * 60_000).toISOString(),
 });
 
-/** busyData plus the rc.12 entity widgets. */
-export const rc12BusyData: Record<string, Record<string, unknown>> = {
+/** busyData plus the optional entity widgets. */
+export const fullBusyData: Record<string, Record<string, unknown>> = {
   ...busyData,
   'healthcheck.checkHistory': {
     checks: [

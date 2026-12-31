@@ -39,6 +39,17 @@ describe('LinkReviewProxy', () => {
     expect((calls[0].init?.headers as Record<string, string>).Authorization).toBe('Bearer tok');
   });
 
+  it('keeps the name of the person who rejected a link', async () => {
+    const rejected = { ...claim, ignored: true, ignoredBy: 'user_1', ignoredByName: 'Alex' };
+    const fetchImpl = (async () =>
+      jsonResponse({
+        status: 200,
+        body: { json: { claims: [], suggestions: [], ignored: [rejected] } },
+      })) as typeof fetch;
+    const review = await proxy({ fetchImpl }).listLinkReview({ accessToken: 't' });
+    expect(review.ignored[0].ignoredByName).toBe('Alex');
+  });
+
   it('rejects a link with the reason', async () => {
     let body: unknown;
     const fetchImpl = (async (_url: string | URL, init?: RequestInit) => {

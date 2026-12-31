@@ -23,6 +23,7 @@ const descriptor: WidgetDescriptor = {
 const envelope = {
   widgetId: 'health.overview',
   data: { status: 'Degraded' },
+  dtoVersion: 1,
   freshAt: '2026-12-11T21:59:30.000Z',
   openUrl: 'https://checkstack.example.com/systems/sys_a',
   truncated: false,

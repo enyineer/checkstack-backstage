@@ -11,7 +11,7 @@ import { EmbedProxy } from './embed-proxy';
 import { LinkReviewProxy } from './link-review-proxy';
 import { BACKSTAGE_OAUTH_REDIRECT_PATH } from '@checkstack/backstage-plugin-common';
 import { createRouter } from './router';
-import { resolveRegistration } from './registration';
+import { requiredScopes, resolveRegistration } from './registration';
 import { migrate } from './schema';
 import { CheckstackTokenStore } from './token-store';
 
@@ -63,9 +63,9 @@ export const checkstackPlugin = createBackendPlugin({
           redirectPath: BACKSTAGE_OAUTH_REDIRECT_PATH,
         });
 
-        // Register the client ONCE and reuse it across restarts (see
-        // resolveRegistration); a DCR failure at boot is logged, not fatal.
-        const registration = await resolveRegistration({
+        // Reuse the stored client across restarts (see resolveRegistration); a
+        // DCR failure at boot is logged, not fatal.
+        const client = await resolveRegistration({
           config: checkstackConfig,
           tokenStore,
           fetchImpl: fetch,
@@ -83,7 +83,6 @@ export const checkstackPlugin = createBackendPlugin({
             fetchImpl: fetch,
             logger,
             httpAuth,
-            registration,
           }),
         );
         httpRouter.addAuthPolicy({
@@ -92,9 +91,14 @@ export const checkstackPlugin = createBackendPlugin({
         });
         logger.info(
           `Checkstack backend plugin ready for ${checkstackConfig.baseUrl} (${
-            registration?.method ?? 'registration pending'
+            client?.method ?? 'registration pending'
           })`,
         );
+        if (client?.method === 'static') {
+          logger.info(
+            `The static Checkstack client must be allowed these scopes: ${requiredScopes({ config: checkstackConfig }).join(' ')}`,
+          );
+        }
       },
     });
   },

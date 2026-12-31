@@ -29,7 +29,7 @@ describe('buildSetupCheck', () => {
     const result = await buildSetupCheck({
       config,
       fetchImpl,
-      registration: { method: 'dynamic_client_registration', clientId: 'cid' },
+      client: { clientId: 'cid', clientSecret: 's', method: 'dynamic_client_registration' },
       connected: true,
     });
     const byId = new Map(result.items.map(item => [item.id, item]));
@@ -56,6 +56,7 @@ describe('buildSetupCheck', () => {
     const result = await buildSetupCheck({ config, fetchImpl });
     const schemaItem = result.items.find(item => item.id === 'schema');
     expect(schemaItem?.status).toBe('warning');
+    expect(schemaItem?.detail).toContain('needs Checkstack 1.0 or later');
     // The pinned hash is still the one we compare against.
     expect(SCHEMA_HASH).not.toBe('');
   });
@@ -79,12 +80,36 @@ describe('buildSetupCheck', () => {
     expect(connection?.action).toBe('connect');
   });
 
+  it('says when the registered client lacks scopes the options need', async () => {
+    const fetchImpl = (async () => new Response(SCHEMA, { status: 200 })) as typeof fetch;
+    const result = await buildSetupCheck({
+      config: { ...config, allowLinkManagement: true },
+      fetchImpl,
+      client: { clientId: 'cid', clientSecret: 's', method: 'dynamic_client_registration' },
+    });
+    const row = result.items.find(item => item.id === 'registration');
+    expect(row?.status).toBe('error');
+    expect(row?.detail).toContain('checkstack:level:safe catalog.system.manage');
+  });
+
+  it('tells the operator of a static client which scopes it needs', async () => {
+    const fetchImpl = (async () => new Response(SCHEMA, { status: 200 })) as typeof fetch;
+    const result = await buildSetupCheck({
+      config: { ...config, allowScaffolderActions: true },
+      fetchImpl,
+      client: { clientId: 'static-id', clientSecret: 's', method: 'static' },
+    });
+    expect(result.items.find(item => item.id === 'registration')?.detail).toContain(
+      'checkstack:level:safe checkstack:level:all',
+    );
+  });
+
   it('names the static client method when DCR is off', async () => {
     const fetchImpl = (async () => new Response(SCHEMA, { status: 200 })) as typeof fetch;
     const result = await buildSetupCheck({
       config,
       fetchImpl,
-      registration: { method: 'static', clientId: 'static-id' },
+      client: { clientId: 'static-id', clientSecret: 's', method: 'static' },
     });
     expect(result.items.find(item => item.id === 'registration')?.detail).toContain(
       'static client static-id',

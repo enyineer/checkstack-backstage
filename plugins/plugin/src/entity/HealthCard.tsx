@@ -109,7 +109,7 @@ function CheckRows({
   );
 }
 
-/** The check history, when this Checkstack serves it (rc.12 and later) and it parses. */
+/** The check history, when Checkstack serves it to this viewer and it parses. */
 const historyOf = (widget: SectionWidgetState | undefined): CheckHistoryData | undefined =>
   widget?.kind === 'ready'
     ? checkHistoryDataSchema.safeParse(widget.envelope.data).data

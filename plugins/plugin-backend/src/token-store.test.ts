@@ -65,6 +65,17 @@ describe('CheckstackTokenStore', () => {
     });
   });
 
+  it('round-trips the scopes a client was registered with', async () => {
+    const client = {
+      clientId: 'cid',
+      clientSecret: 'csecret',
+      method: 'dynamic_client_registration' as const,
+      registeredScopes: ['openid', 'checkstack:level:safe'],
+    };
+    await storeA.saveClient({ baseUrl: 'https://checkstack.example.com', client });
+    expect(await storeB.getClient({ baseUrl: 'https://checkstack.example.com' })).toEqual(client);
+  });
+
   it('round-trips per-user tokens and reads them from the other instance', async () => {
     await storeA.saveTokens({
       tokens: {

@@ -99,7 +99,7 @@ export function LinkReviewView() {
         api.getConnection(),
       ]);
       setReview(next);
-      // Writes need manage rights; a read-only connection hides them.
+      // Writes need the rule and a level that allows changes; otherwise they are hidden.
       setCanManage(connection.canManage === true);
     } catch (caught) {
       setError(

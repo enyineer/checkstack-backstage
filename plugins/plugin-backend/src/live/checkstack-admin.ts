@@ -91,6 +91,19 @@ export class CheckstackAdmin {
     });
   }
 
+  /** Open or close self-registration (off by default on a new Checkstack). */
+  async setRegistration({
+    allowRegistration,
+  }: {
+    allowRegistration: boolean;
+  }): Promise<void> {
+    await this.call({
+      plugin: 'auth',
+      procedure: 'setRegistrationStatus',
+      input: { allowRegistration },
+    });
+  }
+
   /** The session cookie, for the headless OAuth consent. */
   get sessionCookie(): string {
     return this.cookie;

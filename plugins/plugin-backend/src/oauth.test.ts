@@ -71,7 +71,7 @@ describe('link management scope', () => {
 
   it('asks only for the one catalog.system.manage rule on top of the read-only set', () => {
     expect(buildScope({ manageLinks: true })).toBe(
-      'openid offline_access checkstack:read checkstack:write:none catalog.system.manage',
+      'openid offline_access checkstack:read checkstack:level:safe catalog.system.manage',
     );
   });
 

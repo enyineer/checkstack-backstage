@@ -17,7 +17,7 @@ export { NOW };
 const ago = (ms: number) => new Date(NOW - ms).toISOString();
 const ahead = (ms: number) => new Date(NOW + ms).toISOString();
 
-/** The instance-scope widgets Checkstack 1.0.0-rc.12 advertises on `home`. */
+/** The instance-scope widgets Checkstack advertises on `home`. */
 export const overviewDescriptors: WidgetDescriptor[] = Object.values(OVERVIEW_WIDGET_IDS).map(
   id => ({
     id,
@@ -33,8 +33,8 @@ export const overviewDescriptors: WidgetDescriptor[] = Object.values(OVERVIEW_WI
   }),
 );
 
-/** The six "my systems" home widgets an rc.11 Checkstack serves (no overview). */
-export const rc11Descriptors: WidgetDescriptor[] = [
+/** The six "my systems" home widgets, served without any overview widget. */
+export const homeDescriptorsWithoutOverview: WidgetDescriptor[] = [
   'problems.openHome',
   'catalog.mySystems',
   'maintenance.upcomingHome',

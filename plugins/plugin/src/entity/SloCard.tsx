@@ -18,9 +18,9 @@ const [SLO_ID, BURN_ID] = SECTION_WIDGET_IDS.slo;
  * The SLO card: the error budget remaining as a meter, with Checkstack's own
  * verdict ("Within budget", "Breaching").
  *
- * Reads the `slo.budget` widget AS the viewer, and, from Checkstack 1.0.0-rc.12,
- * `slo.burn`: each objective's budget burn rate and trend. An older Checkstack
- * serves the remaining percentage only, and the card shows just that.
+ * Reads the `slo.budget` widget AS the viewer, and `slo.burn`: each objective's
+ * budget burn rate and trend. Without the burn widget (no access, or switched
+ * off) the card shows the remaining percentage only.
  */
 export function EntitySloCard(props: EntityCardProps) {
   return (

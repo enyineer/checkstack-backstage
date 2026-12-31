@@ -5,7 +5,7 @@ sidebar:
   order: 7
 ---
 
-The link review view at `/checkstack/links` wires Link, Reject and Restore to the Checkstack linking procedures AS the viewer. By default the connection is read-only (`checkstack:write:none`), so those actions are hidden.
+The link review view at `/checkstack/links` wires Link, Reject and Restore to the Checkstack linking procedures AS the viewer. By default the connection is read-only, so those actions are hidden.
 
 ## Turn on link management
 
@@ -16,10 +16,14 @@ checkstack:
   allowLinkManagement: true
 ```
 
-With `checkstack.allowLinkManagement: true` the connection also asks for exactly the `catalog.system.manage` rule, never the broad write bundle. Checkstack still checks the viewer's own access on every action, so a viewer without manage rights on the named system gets a denied action, never a widened one. People connected before the option was turned on reconnect once from `/checkstack` to pick up the rule.
+With `checkstack.allowLinkManagement: true` the connection asks for exactly the `catalog.system.manage` rule, never every write right, at the level that may create and change (`checkstack:level:safe`). The consent page calls that level "Create and change"; it cannot delete. Checkstack still checks the viewer's own access on every action, so a viewer without manage rights on the named system gets a denied action, never a widened one.
+
+Turning the option on makes the backend register with Checkstack again, so people who were connected are shown as not connected and connect again from `/checkstack`. See [Registration](/checkstack/developer-guide/integrations/backstage-plugin/configuration/).
+
+The actions stay hidden when the connection may not change anything: the Checkstack administrator set **Most an AI tool may change** (Settings > Organization > AI tools) to **Nothing**. Reconnecting helps only after that setting is raised.
 
 > [!NOTE]
-> The backend plugin tells the frontend through `canManage` in `/connection` whether to show the write actions. A read-only connection is denied the writes by Checkstack in any case.
+> The backend plugin tells the frontend through `canManage` in `/connection` whether to show the write actions. A connection that may not change anything is denied the writes by Checkstack in any case.
 
 ## Related
 

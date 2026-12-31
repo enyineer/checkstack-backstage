@@ -26,8 +26,20 @@ checkstack:
 | `checkstack.tokenEncryptionSecret` | string | none | Encrypts the per-user Checkstack tokens at rest (AES-256-GCM). Required unless `backend.auth.keys[0].secret` is set, from which a plugin-scoped key is derived. |
 | `checkstack.clientId` | string | none | The pre-registered static OAuth client, used when Dynamic Client Registration is off. Set together with `clientSecret`, or neither. |
 | `checkstack.clientSecret` | string | none | The secret of the static client. Set together with `clientId`, or neither. |
-| `checkstack.allowLinkManagement` | boolean | `false` | Adds the `catalog.system.manage` rule to the connection so people who manage a system can Link, Reject and Restore in the [link review](/checkstack/developer-guide/integrations/backstage-plugin/link-review/). People reconnect once. |
-| `checkstack.allowScaffolderActions` | boolean | `false` | Lets the [scaffolder actions](/checkstack/developer-guide/integrations/backstage-plugin/scaffolder-actions/) call Checkstack as the person who started the template. Adds `catalog.system.manage`, `catalog.environment.manage` and `healthcheck.healthcheck.manage` to the connection. People reconnect once. |
+| `checkstack.allowLinkManagement` | boolean | `false` | Adds the `catalog.system.manage` rule and the "Create and change" level to the connection so people who manage a system can Link, Reject and Restore in the [link review](/checkstack/developer-guide/integrations/backstage-plugin/link-review/). People reconnect once. |
+| `checkstack.allowScaffolderActions` | boolean | `false` | Lets the [scaffolder actions](/checkstack/developer-guide/integrations/backstage-plugin/scaffolder-actions/) call Checkstack as the person who started the template. Adds `catalog.system.manage`, `catalog.environment.manage` and `healthcheck.healthcheck.manage` to the connection, and lets each person choose whether it may also delete. People reconnect once. |
+
+## Registration
+
+The backend registers with Checkstack once and reuses that client across restarts and replicas. Checkstack lets a client ask only for the scopes it registered with, so when you turn on an option that needs more, the backend registers again on the next start or the next Connect. People who were connected are then shown as not connected and connect again. Turning an option off again keeps the client. If Checkstack refuses the registration (it is rate limited), the existing connections keep working and the backend tries again on a later Connect, at most once a minute.
+
+A static client (`clientId` / `clientSecret`) is never registered by the backend. Give it these scopes yourself; the backend log and the setup check list them for your options:
+
+| Options | Scopes |
+| --- | --- |
+| none | `openid offline_access checkstack:read checkstack:write:none` |
+| `allowLinkManagement` | `openid offline_access checkstack:read checkstack:level:safe catalog.system.manage` |
+| `allowScaffolderActions` | `openid offline_access checkstack:read checkstack:level:safe checkstack:level:all catalog.system.manage catalog.environment.manage healthcheck.healthcheck.manage` |
 
 ## Entity card options
 

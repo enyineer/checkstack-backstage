@@ -1,7 +1,7 @@
 /**
  * The names of the built-in overview sections: the extension ids are
  * `overview-section:checkstack/<name>`. The page treats these as "needs
- * Checkstack rc.12" sections and keeps any other section it was given (an
+ * Checkstack 1.0" sections and keeps any other section it was given (an
  * integrator's own) visible when Checkstack cannot serve the overview.
  */
 export const BUILT_IN_OVERVIEW_SECTION_NAMES = [

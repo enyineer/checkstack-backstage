@@ -18,7 +18,8 @@ import {
   createSystemUpdateAction,
   type CheckstackCaller,
 } from '@checkstack/backstage-plugin-scaffolder-backend-module';
-import { scopesAllowScaffolderActions } from '@checkstack/backstage-plugin-common';
+import { scopesAllowScaffolderActions,
+  scopesAllowScaffolderDeletes } from '@checkstack/backstage-plugin-common';
 
 import { ActionCallError, ActionsProxy } from '../actions-proxy';
 import { CheckstackAdmin } from './checkstack-admin';
@@ -105,8 +106,11 @@ describeLive('scaffolder actions against a live Checkstack', () => {
   const env = liveEnv;
   const admin = new CheckstackAdmin({ baseUrl: env.baseUrl });
   let scaffolder: ConnectedViewer;
+  /** The same client, approved with the level that also allows deleting. */
+  let deleter: ConnectedViewer;
   let readOnly: ConnectedViewer;
   let actions: ReturnType<typeof buildActions>;
+  let deleteActions: ReturnType<typeof buildActions>;
   let readOnlyActions: ReturnType<typeof buildActions>;
 
   const buildActions = ({ accessToken }: { accessToken: string }) => {
@@ -143,6 +147,15 @@ describeLive('scaffolder actions against a live Checkstack', () => {
       manageLinks: false,
       scaffolderActions: true,
     });
+    deleter = await connectViewer({
+      baseUrl: env.baseUrl,
+      sessionCookie: admin.sessionCookie,
+      client: writer.client,
+      redirectUri: writer.redirectUri,
+      manageLinks: false,
+      scaffolderActions: true,
+      level: 'all',
+    });
     const reader = await registerBackstageClient({
       baseUrl: env.baseUrl,
       redirectBase: env.redirectBase,
@@ -156,6 +169,7 @@ describeLive('scaffolder actions against a live Checkstack', () => {
       manageLinks: false,
     });
     actions = buildActions({ accessToken: scaffolder.tokens.accessToken });
+    deleteActions = buildActions({ accessToken: deleter.tokens.accessToken });
     readOnlyActions = buildActions({ accessToken: readOnly.tokens.accessToken });
 
     // Things the actions place a system in, made by the admin.
@@ -167,6 +181,10 @@ describeLive('scaffolder actions against a live Checkstack', () => {
   it('grants the scaffolder connection exactly the write rules, and a plain one none', () => {
     expect(scopesAllowScaffolderActions({ scopes: scaffolder.scopes })).toBe(true);
     expect(scaffolder.scopes).not.toContain('checkstack:write');
+    expect(scaffolder.scopes).not.toContain('checkstack:write:safe');
+    expect(scopesAllowScaffolderDeletes({ scopes: scaffolder.scopes })).toBe(false);
+    expect(scopesAllowScaffolderDeletes({ scopes: deleter.scopes })).toBe(true);
+    expect(deleter.scopes).not.toContain('checkstack:write');
     expect(scopesAllowScaffolderActions({ scopes: readOnly.scopes })).toBe(false);
   });
 
@@ -411,7 +429,11 @@ describeLive('scaffolder actions against a live Checkstack', () => {
         addLinks: [{ url: 'https://wiki.example.com/new', label: 'New' }],
         removeLinks: ['https://wiki.example.com/old'],
       };
-      const first = await runAction<{ changed: string[]; updated: boolean; systemName: string }>({ action: actions.update, input });
+      // Removing a link deletes it, which the change level does not allow.
+      await expect(
+        runAction({ action: actions.update, input: { systemId, removeLinks: input.removeLinks } }),
+      ).rejects.toThrow('may not delete');
+      const first = await runAction<{ changed: string[]; updated: boolean; systemName: string }>({ action: deleteActions.update, input });
       expect(first.updated).toBe(true);
       expect(first.changed).toEqual(['name', 'description', 'metadata', 'groups', 'environments', 'links']);
 
@@ -427,7 +449,7 @@ describeLive('scaffolder actions against a live Checkstack', () => {
       const links = await admin.call<Array<{ url: string }>>({ plugin: 'catalog', procedure: 'listSystemLinks', input: { systemId } });
       expect(links.map(link => link.url)).toEqual(['https://wiki.example.com/new']);
 
-      const again = await runAction<{ changed: string[]; updated: boolean }>({ action: actions.update, input });
+      const again = await runAction<{ changed: string[]; updated: boolean }>({ action: deleteActions.update, input });
       expect(again).toMatchObject({ changed: [], updated: false });
     }, 90_000);
 
@@ -465,6 +487,14 @@ describeLive('scaffolder actions against a live Checkstack', () => {
         runAction({ action: readOnlyActions.del, input: { systemId, confirm: true } }),
       ).rejects.toThrow();
       expect(await readSystem({ systemId })).toMatchObject({ name: NAMES.editRenamed });
+    });
+
+    it('creates and updates on a connection that may not delete, and refuses its delete', async () => {
+      await runAction({ action: actions.update, input: { systemId, description: 'changed, not deleted' } });
+      await expect(
+        runAction({ action: actions.del, input: { systemId, confirm: true } }),
+      ).rejects.toThrow('may not delete');
+      expect(await readSystem({ systemId })).toMatchObject({ description: 'changed, not deleted' });
     });
 
     it('adds a health check with a collector, then updates its fields, and a second run changes nothing', async () => {
@@ -543,10 +573,13 @@ describeLive('scaffolder actions against a live Checkstack', () => {
 
     it('refuses a check delete without confirm, writes nothing in a dry run, and guards a shared check', async () => {
       await expect(
-        runAction({ action: actions.checkDelete, input: { healthCheckId: checkId } }),
+        runAction({ action: deleteActions.checkDelete, input: { healthCheckId: checkId } }),
       ).rejects.toThrow('needs `confirm: true`');
+      await expect(
+        runAction({ action: actions.checkDelete, input: { healthCheckId: checkId, confirm: true } }),
+      ).rejects.toThrow('may not delete');
       const dry = await runAction<{ deleted: boolean; found: boolean; systemIds: string[] }>({
-        action: actions.checkDelete,
+        action: deleteActions.checkDelete,
         input: { healthCheckId: checkId, confirm: true },
         isDryRun: true,
       });
@@ -562,7 +595,7 @@ describeLive('scaffolder actions against a live Checkstack', () => {
       });
       await expect(
         runAction({
-          action: actions.checkDelete,
+          action: deleteActions.checkDelete,
           input: { systemId, name: NAMES.editCheckRenamed, confirm: true },
         }),
       ).rejects.toThrow(/also assigned to 1 other system.*detach/);
@@ -570,33 +603,33 @@ describeLive('scaffolder actions against a live Checkstack', () => {
 
       // Detach it from the shared system: the check and the other system keep it.
       const detached = await runAction<{ detached: boolean }>({
-        action: actions.detach,
+        action: deleteActions.detach,
         input: { systemId: shared.systemId, healthCheckId: checkId, confirm: true },
       });
       expect(detached.detached).toBe(true);
       expect((await assignments({ id: checkId })).map(a => a.systemId)).toEqual([systemId]);
       const detachedAgain = await runAction<{ detached: boolean; found: boolean }>({
-        action: actions.detach,
+        action: deleteActions.detach,
         input: { systemId: shared.systemId, healthCheckId: checkId, confirm: true },
       });
       expect(detachedAgain).toMatchObject({ detached: false, found: false });
-      await runAction({ action: actions.del, input: { systemId: shared.systemId, confirm: true } });
+      await runAction({ action: deleteActions.del, input: { systemId: shared.systemId, confirm: true } });
     }, 90_000);
 
     it('deletes a health check, and deleting it twice is a no-op', async () => {
       const first = await runAction<{ deleted: boolean; healthCheckName: string }>({
-        action: actions.checkDelete,
+        action: deleteActions.checkDelete,
         input: { systemId, name: NAMES.editCheckRenamed, confirm: true },
       });
       expect(first).toMatchObject({ deleted: true, healthCheckName: NAMES.editCheckRenamed });
       expect(await readCheck({ id: checkId })).toBeUndefined();
       const again = await runAction<{ deleted: boolean; found: boolean }>({
-        action: actions.checkDelete,
+        action: deleteActions.checkDelete,
         input: { healthCheckId: checkId, confirm: true },
       });
       expect(again).toMatchObject({ deleted: false, found: false });
       await expect(
-        runAction({ action: actions.checkDelete, input: { healthCheckId: checkId, confirm: true, ifMissing: 'fail' } }),
+        runAction({ action: deleteActions.checkDelete, input: { healthCheckId: checkId, confirm: true, ifMissing: 'fail' } }),
       ).rejects.toThrow('was not found');
     }, 60_000);
 
@@ -638,11 +671,11 @@ describeLive('scaffolder actions against a live Checkstack', () => {
       }, 90_000);
 
       it('refuses without confirm, and writes nothing in a dry run', async () => {
-        await expect(runAction({ action: actions.del, input: { systemId: teardownId } })).rejects.toThrow(
+        await expect(runAction({ action: deleteActions.del, input: { systemId: teardownId } })).rejects.toThrow(
           'needs `confirm: true`',
         );
         const dry = await runAction<{ deleted: boolean; found: boolean; healthChecks: Array<{ id: string }> }>({
-          action: actions.del,
+          action: deleteActions.del,
           input: { systemId: teardownId, confirm: true },
           isDryRun: true,
         });
@@ -654,7 +687,7 @@ describeLive('scaffolder actions against a live Checkstack', () => {
 
       it('deletes the system and shows exactly what Checkstack cascades', async () => {
         const deleted = await runAction<{ deleted: boolean; found: boolean }>({
-          action: actions.del,
+          action: deleteActions.del,
           input: { byName: true, name: NAMES.teardown, confirm: true },
         });
         expect(deleted).toMatchObject({ deleted: true, found: true });
@@ -686,16 +719,16 @@ describeLive('scaffolder actions against a live Checkstack', () => {
 
       it('deleting it twice is a no-op, and ifMissing fail refuses', async () => {
         const again = await runAction<{ deleted: boolean; found: boolean }>({
-          action: actions.del,
+          action: deleteActions.del,
           input: { systemId: teardownId, confirm: true },
         });
         expect(again).toMatchObject({ deleted: false, found: false });
         await expect(
-          runAction({ action: actions.del, input: { systemId: teardownId, confirm: true, ifMissing: 'fail' } }),
+          runAction({ action: deleteActions.del, input: { systemId: teardownId, confirm: true, ifMissing: 'fail' } }),
         ).rejects.toThrow('was not found');
         // The orphaned check is removed by naming it.
         const checkGone = await runAction<{ deleted: boolean }>({
-          action: actions.checkDelete,
+          action: deleteActions.checkDelete,
           input: { healthCheckId: teardownCheckId, confirm: true },
         });
         expect(checkGone.deleted).toBe(true);
@@ -728,10 +761,12 @@ describeLive('scaffolder actions against a live Checkstack', () => {
     });
 
     afterAll(async () => {
-      // Leave the instance as found.
-      await runAction({ action: actions.del, input: { systemId, confirm: true } }).catch(() => undefined);
+      // Leave the instance as found. Nothing was made if the set-up failed, and
+      // its own error is the one to see.
+      if (!systemId) return;
+      await runAction({ action: deleteActions.del, input: { systemId, confirm: true } }).catch(() => undefined);
       if (peerSystemId) {
-        await runAction({ action: actions.del, input: { systemId: peerSystemId, confirm: true } }).catch(() => undefined);
+        await runAction({ action: deleteActions.del, input: { systemId: peerSystemId, confirm: true } }).catch(() => undefined);
       }
     });
   });

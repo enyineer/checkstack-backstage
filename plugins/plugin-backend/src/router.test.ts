@@ -214,7 +214,7 @@ describe('checkstack backend router', () => {
 
   it('reports canManage once the token carries the link-management rule', async () => {
     // The token Checkstack issues was granted catalog.system.manage.
-    currentTokenScope = 'openid checkstack:read catalog.system.manage';
+    currentTokenScope = 'openid checkstack:read checkstack:level:safe catalog.system.manage';
     const start = await fetch(`${base}/connect/start`, { method: 'POST' });
     const { authorizationUrl } = (await start.json()) as { authorizationUrl: string };
     const state = new URL(authorizationUrl).searchParams.get('state');
@@ -222,6 +222,18 @@ describe('checkstack backend router', () => {
     expect(await (await fetch(`${base}/connection`)).json()).toMatchObject({
       connected: true,
       canManage: true,
+    });
+  });
+
+  it('reports no canManage for the rule without a level that allows changes', async () => {
+    currentTokenScope = 'openid checkstack:read checkstack:write:none catalog.system.manage';
+    const start = await fetch(`${base}/connect/start`, { method: 'POST' });
+    const { authorizationUrl } = (await start.json()) as { authorizationUrl: string };
+    const state = new URL(authorizationUrl).searchParams.get('state');
+    await fetch(`${base}/oauth/callback?code=the-code&state=${state}`);
+    expect(await (await fetch(`${base}/connection`)).json()).toMatchObject({
+      connected: true,
+      canManage: false,
     });
   });
 

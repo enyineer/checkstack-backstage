@@ -5,11 +5,14 @@ import type {
   SetupCheckResult,
 } from '@checkstack/backstage-plugin-common';
 import {
+  MIN_CHECKSTACK_VERSION,
   WIDGET_LAYOUT_SCHEMA_PATH,
   WIDGET_LAYOUT_SCHEMA_SHA256,
 } from '@checkstack/backstage-plugin-common';
 
 import type { CheckstackConfig } from './config';
+import { missingScopes, requiredScopes } from './registration';
+import type { StoredClient } from './token-store';
 
 /**
  * The setup checker: what the Backstage backend can verify about its Checkstack
@@ -23,7 +26,8 @@ import type { CheckstackConfig } from './config';
 export interface BuildSetupCheckOptions {
   config: CheckstackConfig;
   fetchImpl: typeof fetch;
-  registration?: { method: 'dynamic_client_registration' | 'static'; clientId: string };
+  /** The stored client, when there is one. */
+  client?: StoredClient;
   /** Whether the calling admin has connected a Checkstack account. */
   connected?: boolean;
 }
@@ -43,25 +47,45 @@ function schemaStatus({
   return reachable ? 'warning' : 'error';
 }
 
-/** The registration row's detail, naming the active method. */
-function registrationDetail({
-  registration,
+/** The registration row: the active method, and whether its scopes suffice. */
+function registrationRow({
+  config,
+  client,
 }: {
-  registration?: { method: 'dynamic_client_registration' | 'static'; clientId: string };
-}): string {
-  if (!registration) {
-    return 'Not registered yet. Enable DCR in Checkstack or set checkstack.clientId and checkstack.clientSecret.';
+  config: CheckstackConfig;
+  client?: StoredClient;
+}): { status: 'ok' | 'error'; detail: string } {
+  if (!client) {
+    return {
+      status: 'error',
+      detail:
+        'Not registered yet. Enable DCR in Checkstack or set checkstack.clientId and checkstack.clientSecret.',
+    };
   }
-  if (registration.method === 'dynamic_client_registration') {
-    return `Registered automatically (DCR), client ${registration.clientId}.`;
+  if (client.method === 'static') {
+    // Checkstack does not tell a client its own scopes, so say what they must be.
+    return {
+      status: 'ok',
+      detail: `Using the pre-registered static client ${client.clientId}. It must be allowed these scopes: ${requiredScopes({ config }).join(' ')}.`,
+    };
   }
-  return `Using the pre-registered static client ${registration.clientId}.`;
+  const missing = missingScopes({ client, config });
+  if (missing.length > 0) {
+    return {
+      status: 'error',
+      detail: `Client ${client.clientId} is not registered for ${missing.join(' ')}. Backstage registers again on the next connect; dynamic client registration must be enabled in Checkstack.`,
+    };
+  }
+  return {
+    status: 'ok',
+    detail: `Registered automatically (DCR), client ${client.clientId}.`,
+  };
 }
 
 export async function buildSetupCheck({
   config,
   fetchImpl,
-  registration,
+  client,
   connected,
 }: BuildSetupCheckOptions): Promise<SetupCheckResult> {
   const items: SetupCheckItem[] = [];
@@ -97,14 +121,13 @@ export async function buildSetupCheck({
     status: schemaStatus({ schemaMatches, reachable }),
     detail: schemaMatches
       ? `The served schema matches the pinned hash (${WIDGET_LAYOUT_SCHEMA_SHA256.slice(0, 12)}...).`
-      : 'The served widget layout schema differs from the pinned one. Upgrade the plugin or Checkstack.',
+      : `The served widget layout schema differs from the pinned one. This plugin needs Checkstack ${MIN_CHECKSTACK_VERSION} or later: upgrade Checkstack or the plugin.`,
   });
 
   items.push({
     id: 'registration',
     label: 'Backstage approved as a Checkstack app',
-    status: registration ? 'ok' : 'error',
-    detail: registrationDetail({ registration }),
+    ...registrationRow({ config, client }),
   });
 
   items.push({
@@ -131,7 +154,7 @@ export async function buildSetupCheck({
     reachable,
     baseUrl: config.baseUrl,
     version,
-    registration,
+    registration: client ? { method: client.method, clientId: client.clientId } : undefined,
     items,
     install: {
       app: 'yarn workspace app add @checkstack/backstage-plugin',

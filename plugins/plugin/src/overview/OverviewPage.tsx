@@ -1,4 +1,4 @@
-import { OVERVIEW_MIN_CHECKSTACK_VERSION } from '@checkstack/backstage-plugin-common';
+import { MIN_CHECKSTACK_VERSION } from '@checkstack/backstage-plugin-common';
 import { Alert, Button, Card, CardBody, Container, Skeleton, Text } from '@backstage/ui';
 import { Fragment, type ReactNode } from 'react';
 
@@ -37,7 +37,7 @@ export interface OverviewPageProps {
  * sections attached to it.
  *
  * It owns what is the same for every section so they do not each repeat it:
- * one Connect Checkstack prompt, one "needs Checkstack rc.12" note, one "your
+ * one Connect Checkstack prompt, one "needs Checkstack 1.0" note, one "your
  * account can access nothing" note and one Retry for an unreachable Checkstack.
  * Everything else is a section, and a section is any extension attached to the
  * page's `sections` input (see `OverviewSectionBlueprint`).
@@ -108,7 +108,7 @@ export function OverviewPage({ sections, filter, intro }: OverviewPageProps) {
             <CardBody>
               <div className={cards.stateBlock}>
                 <Text weight="bold">
-                  The overview needs Checkstack {OVERVIEW_MIN_CHECKSTACK_VERSION} or later
+                  The overview needs Checkstack {MIN_CHECKSTACK_VERSION} or later
                 </Text>
                 <span className={cards.sub}>
                   Your Checkstack does not serve the instance overview yet, or an administrator

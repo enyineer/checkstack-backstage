@@ -1,0 +1,15 @@
+diff --git a/lib/index.js b/lib/index.js
+index a8477bed40ab5e7c937514b64b6e5f7febec142a..ca8b79fa8156ef473838f13a846ec1e5c480a9a0 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -24,7 +24,9 @@ var __importStar = (this && this.__importStar) || function (mod) {
+ };
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.aliases = exports.pseudos = exports.filters = exports.is = exports.selectOne = exports.selectAll = exports.prepareContext = exports._compileToken = exports._compileUnsafe = exports.compile = void 0;
+-var DomUtils = __importStar(require("domutils"));
++// domutils 4 (the version without the known memory and recursion advisories) no
++// longer re-exports `isTag`, which the default adapter needs: add it back.
++var DomUtils = Object.assign({}, __importStar(require("domutils")), { isTag: require("domhandler").isTag });
+ var boolbase_1 = require("boolbase");
+ var compile_1 = require("./compile");
+ var subselects_1 = require("./pseudo-selectors/subselects");

@@ -169,6 +169,9 @@ export {
   backstageOauthScopes,
   scopesAllowLinkManagement,
   scopesAllowScaffolderActions,
+  scopesAllowScaffolderDeletes,
+  BACKSTAGE_OAUTH_CHANGE_LEVEL_SCOPE,
+  BACKSTAGE_OAUTH_DELETE_LEVEL_SCOPE,
   BACKSTAGE_OAUTH_TOKEN_ENDPOINT_AUTH_METHOD,
   BACKSTAGE_OAUTH_TOKEN_PATH,
   BACKSTAGE_STATIC_CLIENT_CONFIG,
@@ -225,6 +228,7 @@ export {
   ACTION_ERROR_CODES,
   ACTION_PROCEDURES,
   ACTION_WRITE_PROCEDURES,
+  ACTION_DELETE_PROCEDURES,
   actionCallInputSchema,
   actionErrorSchema,
   actionProcedureSchema,
@@ -257,7 +261,7 @@ export {
 } from './section-data';
 export {
   OVERVIEW_DATA_SCHEMAS,
-  OVERVIEW_MIN_CHECKSTACK_VERSION,
+  MIN_CHECKSTACK_VERSION,
   OVERVIEW_WIDGET_IDS,
   SYSTEM_STATUS_KINDS,
   anomaliesOverviewDataSchema,

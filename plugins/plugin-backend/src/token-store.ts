@@ -38,6 +38,12 @@ export interface StoredClient {
   clientId: string;
   clientSecret: string;
   method: 'dynamic_client_registration' | 'static';
+  /**
+   * The scopes a self-registered client was registered with. Checkstack lets a
+   * client ask for these only. Absent for a static client, and for a client
+   * stored before this was recorded (which counts as the read-only set).
+   */
+  registeredScopes?: string[];
 }
 
 /** The single-use payload of an authorization `state`. */
@@ -80,6 +86,7 @@ export class CheckstackTokenStore {
         key: this.key,
       }),
       registration_method: client.method,
+      registered_scopes: client.registeredScopes?.join(' ') ?? null,
       created_at: new Date(this.now()),
     };
     await this.knex(CLIENT_TABLE)
@@ -89,6 +96,7 @@ export class CheckstackTokenStore {
         client_id: row.client_id,
         encrypted_client_secret: row.encrypted_client_secret,
         registration_method: row.registration_method,
+        registered_scopes: row.registered_scopes,
       });
   }
 
@@ -104,6 +112,9 @@ export class CheckstackTokenStore {
       method: row.registration_method === 'static'
         ? 'static'
         : 'dynamic_client_registration',
+      ...(row.registered_scopes
+        ? { registeredScopes: String(row.registered_scopes).split(' ') }
+        : {}),
     };
   }
 

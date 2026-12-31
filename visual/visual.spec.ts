@@ -53,7 +53,7 @@ test('every element and every surface, light and dark', async ({ page }) => {
     expect(names).toContain(`${surface}-dark`);
   }
 
-  // rc.12 entity widgets: history strips, anomalies and burn show up.
+  // Optional entity widgets: history strips, anomalies and burn show up.
   const rc12 = page.locator('[data-shot="entity-cards-rc12-light"]');
   await expect(rc12.locator('[data-testid="cs-check-history"]')).toHaveCount(2);
   await expect(rc12.locator('[data-testid="cs-anomalies"]')).toHaveCount(1);

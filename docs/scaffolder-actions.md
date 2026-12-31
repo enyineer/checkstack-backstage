@@ -45,19 +45,33 @@ checkstack:
   allowScaffolderActions: true
 ```
 
-With it on, the Connect Checkstack consent also asks for exactly three
-Checkstack access rules, never the broad `checkstack:write` bundle:
-`catalog.system.manage`, `catalog.environment.manage` and
-`healthcheck.healthcheck.manage`. People who connected before you turned it on
-reconnect once from `/checkstack`; a run by someone who has not says so. No
-re-registration of the Backstage client is needed.
+With it on, the Connect Checkstack consent asks for exactly three Checkstack
+access rules, never every write right: `catalog.system.manage`,
+`catalog.environment.manage` and `healthcheck.healthcheck.manage`. The person
+also chooses how much the connection may change:
+
+| Choice on the consent page | Scope | What the actions can do |
+| --- | --- | --- |
+| **Create and change** (preselected) | `checkstack:level:safe` | Create and update. Every delete or removal is refused. |
+| **Everything, also delete** | `checkstack:level:all` | Also delete. |
+
+These need the delete level: `checkstack:system:delete`, deleting and detaching
+a health check, and `removeLinks` of `checkstack:system:update`. An update step
+with `removeLinks` on a connection without it fails at the removal, after the
+step's other changes; running it again after reconnecting finishes it.
+
+The Checkstack administrator limits both choices with **Most an AI tool may
+change** (Settings > Organization > AI tools). A level above that limit is not
+offered.
+
+Turning the option on makes the backend register with Checkstack again, so
+people who were connected connect again from `/checkstack`; a run by someone who
+has not says so.
 
 The edit and delete actions need **no further rule**: updating or deleting a
 system, removing a group membership or link, and updating, deleting, assigning
-or detaching a health check all pass the same three. A connection made for the
-create actions already runs them (Checkstack still applies the runner's own
-access to each system and check), so nobody reconnects when you upgrade to a
-version with the edit and delete actions.
+or detaching a health check all pass the same three. Checkstack still applies
+the runner's own access to each system and check.
 
 ## Whose identity the actions run under
 
@@ -84,8 +98,9 @@ Checkstack's own automation or API keys, not through this plugin.
 
 | You see | Meaning and fix |
 | --- | --- |
-| `... has not connected a Checkstack account. Open the Checkstack page in Backstage (/checkstack), choose Connect Checkstack, then run the template again.` | The runner has no connection. |
-| `... connected Checkstack before the scaffolder actions were enabled, so the connection is read-only. Reconnect Checkstack ...` | The connection lacks the write rules. Reconnect once. |
+| `... is not connected to Checkstack. Open the Checkstack page in Backstage (/checkstack), choose Connect Checkstack ...` | The runner has no connection, or Backstage registered with Checkstack again after its options changed. |
+| `...'s Checkstack connection may not change anything. Reconnect Checkstack ..., allow "Create and change" ...` | Connected before the option was on, a lower level was chosen, or the administrator does not allow apps to change things. In the last case reconnecting helps only after the setting is raised. |
+| `...'s Checkstack connection may not delete anything. Reconnect Checkstack ..., allow "Everything, also delete" ...` | The same, for a delete. |
 | `The Checkstack scaffolder actions are off. Set checkstack.allowScaffolderActions: true ...` | The option is not set on the Backstage backend. |
 | `The Checkstack scaffolder actions run as the person who started the template. This run has no signed-in user.` | A service-started task. Start it as a person. |
 | Checkstack's own message (`A system named "X" already exists`, `Missing access: catalog.system.manage`, `Unknown health-check strategy "x". Available: ...`) | Checkstack refused the call; the message is passed through verbatim. |
@@ -112,14 +127,14 @@ update, in `changed`) and always return `updated` / `deleted` / `detached` as
   default for deletes) or fails (`ifMissing: fail`). Checkstack itself answers
   success for deleting something that is not there, so these actions read first
   and report `deleted: false` honestly.
-- **Access** is the runner's own: a connection without the scaffolder rules, or a
-  runner who may not manage that system, gets Checkstack's message
-  (`Missing access: catalog.system.manage`) and nothing changes.
+- **Access** is the runner's own: a runner who may not manage that system gets
+  Checkstack's message (`Missing access: catalog.system.manage`) and nothing
+  changes. A connection that may not make the change is refused as above.
 
 ## What Checkstack removes with a system
 
 `checkstack:system:delete` calls `catalog.deleteSystem`. This is what that does
-on Checkstack 1.0.0-rc.11 (read from the handlers and proven by the live suite,
+on Checkstack 1.0 (read from the handlers and proven by the live suite,
 [`scaffolder-actions.live.test.ts`](https://github.com/enyineer/checkstack-backstage/blob/main/plugins/plugin-backend/src/live/scaffolder-actions.live.test.ts)):
 
 | Attached to the system | After the delete |
