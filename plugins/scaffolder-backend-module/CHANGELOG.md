@@ -1,5 +1,12 @@
 # @checkstack/backstage-plugin-scaffolder-backend-module
 
+## 0.1.1
+
+### Patch Changes
+
+- Updated dependencies [bec28e3]
+  - @checkstack/backstage-plugin-common@1.0.0
+
 ## 0.1.0
 
 ### Minor Changes
